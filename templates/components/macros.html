@@ -1,0 +1,28 @@
+{# Reusable Jinja helpers that reproduce the V3.1 badges and date formats. #}
+{% set MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'] %}
+
+{% macro date_long(value) -%}
+{%- if value %}{% set v = value|string %}{{ MONTHS[v[5:7]|int - 1] }} {{ v[8:10]|int }}, {{ v[0:4] }}{% else %}—{% endif -%}
+{%- endmacro %}
+
+{% macro date_short(value) -%}
+{%- if value %}{% set v = value|string %}{{ MONTHS[v[5:7]|int - 1] }} {{ v[8:10]|int }}{% else %}—{% endif -%}
+{%- endmacro %}
+
+{% macro badge(label, cls) -%}
+<span class="inline-flex items-center justify-center min-h-[25px] px-1.5 sm:px-2.5 rounded-full text-[10px] font-bold whitespace-nowrap {{ cls }}">{{ label }}</span>
+{%- endmacro %}
+
+{% macro stock_badge(status) -%}
+{%- set map = {'Out of stock': ('Out of Stock', 'bg-depleted text-muted'), 'Critical': ('Critical', 'bg-danger-soft text-danger'),
+               'Low stock': ('Low Stock', 'bg-brand-soft text-warning'), 'Healthy': ('Healthy', 'bg-success-soft text-success')} -%}
+{{ badge(map[status][0], map[status][1]) }}
+{%- endmacro %}
+
+{% macro po_badge(status, extra='') -%}
+{%- set map = {'Draft': ('Draft', 'bg-surface text-muted'), 'Pending Approval': ('Pending Approval', 'bg-brand-soft text-warning !whitespace-normal text-center leading-tight'),
+               'Approved': ('Approved', 'bg-approved-soft text-approved'), 'Awaiting Delivery': ('Awaiting Delivery', 'bg-brand-soft text-warning'),
+               'Received': ('Received', 'bg-success-soft text-success'), 'Rejected': ('Rejected', 'bg-danger-soft text-danger'),
+               'Cancelled': ('Cancelled', 'bg-danger-soft text-danger')} -%}
+{{ badge(map[status][0], map[status][1] ~ ' ' ~ extra) }}
+{%- endmacro %}

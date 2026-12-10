@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Database unavailable · PetTrack</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}" />
+</head>
+<body class="bg-[#F0860D] min-h-screen text-ink antialiased font-sans">
+  <div class="min-h-screen flex items-center justify-center px-4">
+    <main class="w-full max-w-[560px] rounded-[18px] border border-frame bg-white px-8 py-10 shadow-card">
+      <div class="text-[10px] font-semibold uppercase tracking-wide text-muted">Setup check</div>
+      <h1 class="mt-4 text-2xl font-bold">Database unavailable</h1>
+      <p class="mt-5 text-[13px] leading-6 text-muted">{{ message }}</p>
+      <p class="mt-4 text-[13px] leading-6 text-muted">No data was changed. After fixing the connection, reload this page.</p>
+    </main>
+  </div>
+</body>
+</html>

@@ -1,0 +1,128 @@
+{# Printable inventory summary. The browser's "Save as PDF" produces the PDF file. #}
+{% from "components/macros.html" import date_long %}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ title }} · PetTrack</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='assets/favicon.png') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v={{ asset_version }}" />
+  <script src="{{ url_for('static', filename='js/print.js') }}?v={{ asset_version }}" defer></script>
+</head>
+<body class="print-report bg-white text-ink font-sans antialiased">
+  <div class="mx-auto max-w-[900px] px-8 py-8">
+    <div class="no-print mb-6 flex justify-end gap-3">
+      <button id="closeBtn" type="button" class="h-10 rounded-[10px] border border-frame bg-white px-4 text-xs font-semibold">Close</button>
+      <button id="printBtn" type="button" class="h-10 rounded-[10px] border border-frame bg-brand px-4 text-xs font-semibold">Print / Save as PDF</button>
+    </div>
+
+    <header class="flex flex-wrap items-start justify-between gap-6 border-b border-frame pb-4">
+      <div class="flex items-center gap-4">
+        <img src="{{ url_for('static', filename='assets/sam_s_pet_corner_logo_trimmed.png') }}" width="90" height="60" class="object-contain" alt="">
+        <div>
+          <p class="text-xs font-semibold">{{ shop_name }} · PetTrack</p>
+          <h1 class="mt-1 text-2xl font-bold">{{ title }}</h1>
+          <p class="mt-1 text-xs">
+            {% if snapshot %}Current Inventory Snapshot · {{ generated|manila }} (Manila)
+            {% else %}Reporting period · {{ period_start|manila_date }} – {{ period_end|manila_date }} (Manila){% endif %}
+          </p>
+          {% if q %}<p class="mt-1 text-xs">Search filter · {{ q }}</p>{% endif %}
+          {% if purpose %}<p class="mt-1 text-xs">Purpose: {{ purpose }}</p>{% endif %}
+        </div>
+      </div>
+      <p class="text-[11px] text-muted">
+        Generated {{ generated|manila }} (Manila)<br>
+        by {{ current_user.full_name }} · {{ current_user.role }}
+      </p>
+    </header>
+
+    {% if date_basis %}<p class="mt-3 text-[11px] text-muted">{{ date_basis }}</p>{% endif %}
+    {% if data is defined %}
+    {% set d = data %}{% set k = data.kpis %}
+    <h2 class="mt-6 text-sm font-bold">Activity During the Reporting Period</h2>
+    <section class="mt-5 grid grid-cols-3 gap-3">
+      {% for label, value in [('Stock in (units)', k.stock_in|num),
+                              ('Stock out / sold (units)', k.stock_out|num), ('Defect value (purchase cost)', k.defect_value|peso)] %}
+      <div class="rounded-[12px] border border-frame px-3 py-2">
+        <div class="text-[10px] text-muted">{{ label }}</div>
+        <div class="mt-1 text-base font-bold">{{ value }}</div>
+      </div>
+      {% endfor %}
+    </section>
+    <section class="mt-3 grid grid-cols-4 gap-3 text-[11px]">
+      <div>Sales revenue: <b>{{ k.sales_revenue|peso }}</b></div>
+      <div>Cost of goods sold: <b>{{ k.cost_of_goods|peso }}</b></div>
+      <div>Gross profit: <b>{{ k.gross_profit|peso }}</b></div>
+      <div>Sales recorded: <b>{{ k.sale_count|num }}</b></div>
+    </section>
+
+    <h2 class="mt-7 text-sm font-bold">Stock movement ({{ 'weekly' if d.weekly else 'daily' }})</h2>
+    <table class="print-table mt-2">
+      <thead><tr><th>{{ 'Week starting' if d.weekly else 'Date' }}</th><th class="text-right">Stock in</th><th class="text-right">Stock out</th></tr></thead>
+      <tbody>
+        {% for b in d.buckets %}<tr><td>{{ date_long(b.label) }}</td><td class="text-right">{{ b.stock_in|num }}</td><td class="text-right">{{ b.stock_out|num }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+
+    <h2 class="mt-7 text-sm font-bold">Defects and discrepancies ({{ k.defect_units }} units)</h2>
+    <table class="print-table mt-2">
+      <thead><tr><th>Issue type</th><th class="text-right">Units</th></tr></thead>
+      <tbody>{% for x in d.defects %}<tr><td>{{ x.issue_type }}</td><td class="text-right">{{ x.units }}</td></tr>{% endfor %}</tbody>
+    </table>
+
+    <h2 class="mt-7 text-sm font-bold">Purchase orders in period ({{ purchase_orders|length }})</h2>
+    <table class="print-table mt-2">
+      <thead><tr><th>PO</th><th>Supplier</th><th>Status</th><th>Order date</th><th class="text-right">Total</th></tr></thead>
+      <tbody>
+        {% for po in purchase_orders %}<tr><td>{{ po.po_number }}</td><td>{{ po.supplier_name }}</td><td class="whitespace-nowrap">{{ po.status }}</td><td>{{ date_long(po.order_date) }}</td><td class="text-right">{{ po.total_amount|peso }}</td></tr>
+        {% else %}<tr><td colspan="5" class="text-muted">No purchase orders in this period.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+
+    <h2 class="mt-7 text-sm font-bold">Deliveries received in period ({{ deliveries|length }})</h2>
+    <table class="print-table mt-2">
+      <thead><tr><th>Delivery</th><th>Source</th><th>Supplier</th><th>Status</th><th class="text-right">Ordered</th><th class="text-right">Accepted</th><th class="text-right">Damaged</th><th class="text-right">Missing</th></tr></thead>
+      <tbody>
+        {% for dl in deliveries %}<tr><td>{{ dl.delivery_reference }}{% if dl.po_number %} · {{ dl.po_number }}{% endif %}</td><td>{{ dl.source }}</td><td>{{ dl.supplier_name }}</td><td class="whitespace-nowrap">{{ dl.status }}</td><td class="text-right">{{ dl.ordered_qty }}</td><td class="text-right">{{ dl.accepted_qty }}</td><td class="text-right">{{ dl.damaged_qty }}</td><td class="text-right">{{ dl.missing_qty }}</td></tr>
+        {% else %}<tr><td colspan="8" class="text-muted">No deliveries in this period.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+
+    <section class="mt-8 border-t border-frame pt-4">
+      <h2 class="text-lg font-bold">Current Inventory Snapshot</h2>
+      <p class="mt-1 text-xs text-muted">As of {{ d.snapshot_at|manila }} (Manila) · {{ k.inventory_value|peso }} at purchase cost</p>
+    <h2 class="mt-7 text-sm font-bold">Inventory value by category · {{ k.units_in_stock|num }} units in stock</h2>
+    <table class="print-table mt-2">
+      <thead><tr><th>Category</th><th class="text-right">At purchase cost</th><th class="text-right">At selling price</th></tr></thead>
+      <tbody>
+        {% for v in d.valuation %}<tr><td>{{ v.name }}</td><td class="text-right">{{ v.value|peso }}</td><td class="text-right">{{ v.retail_value|peso }}</td></tr>
+        {% else %}<tr><td colspan="3" class="text-muted">No active products.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+
+    <h2 class="mt-7 text-sm font-bold">Products needing attention ({{ low_stock|length }})</h2>
+    <table class="print-table mt-2">
+      <thead><tr><th>SKU</th><th>Product</th><th>Status</th><th class="text-right">On hand</th><th class="text-right">Reorder threshold</th><th>Supplier</th></tr></thead>
+      <tbody>
+        {% for p in low_stock %}<tr><td>{{ p.sku }}</td><td>{{ p.product_name }}</td><td class="whitespace-nowrap">{{ p.stock_status }}</td><td class="text-right">{{ p.quantity_in_stock }}</td><td class="text-right">{{ p.minimum_stock }}</td><td>{{ p.supplier_name or '—' }}</td></tr>
+        {% else %}<tr><td colspan="6" class="text-muted">No products need attention.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+
+    </section>
+    {% else %}
+    <p class="mt-4 text-xs text-muted">{{ total }} {{ 'record' if total == 1 else 'records' }}. CSV includes additional fields.</p>
+    <table class="print-table mt-2">
+      <thead><tr>{% for heading in headings %}<th>{{ heading }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for row in records %}
+          <tr>{% for value in row %}<td>{% if value is none %}—{% elif money_columns[loop.index0] %}{{ value|peso }}{% else %}{{ value }}{% endif %}</td>{% endfor %}</tr>
+        {% else %}<tr><td colspan="{{ headings|length }}">No records match this report.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</body>
+</html>

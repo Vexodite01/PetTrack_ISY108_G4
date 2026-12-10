@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PetTrack | Request access</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='assets/favicon.png') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v={{ asset_version }}" />
+  <script src="{{ url_for('static', filename='js/auth.js') }}?v={{ asset_version }}" defer></script>
+</head>
+<body class="pg-register">
+  <div class="page">
+    <header class="logo">
+      <img class="logo-image" src="{{ url_for('static', filename='assets/sam_s_pet_corner_sticker_logo.png') }}" alt="Sam’s Pet Corner Logo" />
+      <div class="logo-tagline {{ tagline_font }}"><span>PET</span><span>FEEDS</span><span>ACCESSORIES</span></div>
+    </header>
+
+    <main class="card">
+      <h1>Request staff access</h1>
+      <p class="subtitle">The shop owner approves new accounts before they can sign in.</p>
+
+      {% macro field_error(name) %}{% if fields.get(name) %}<p class="field-error" id="{{ name }}-error">{{ fields[name] }}</p>{% endif %}{% endmacro %}
+      <form id="registerForm" method="post" action="{{ url_for('auth.register') }}" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+        <div class="field">
+          <label for="full_name">Full name</label>
+          <div class="input-frame"><input id="full_name" name="full_name" type="text" autocomplete="name" placeholder="Enter your full name" value="{{ form.get('full_name', '') }}" required /></div>
+          {{ field_error('full_name') }}
+        </div>
+        <div class="field">
+          <label for="username">Username</label>
+          <div class="input-frame"><input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" placeholder="e.g. juan (used to sign in)" value="{{ form.get('username', '') }}" required /></div>
+          {{ field_error('username') }}
+        </div>
+        <div class="field">
+          <label for="email">Email address</label>
+          <div class="input-frame"><input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" value="{{ form.get('email', '') }}" required /></div>
+          {{ field_error('email') }}
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <div class="input-frame">
+            <input id="password" name="password" type="password" autocomplete="new-password" placeholder="At least 10 characters, letters and numbers" required />
+            <button type="button" class="password-toggle" aria-controls="password" aria-label="Show password">
+              <svg data-eye-off viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.733 5.076a10.7 10.7 0 0 1 10.976 6.575 1 1 0 0 1 0 .698 10.8 10.8 0 0 1-1.444 2.49M14.084 14.158a3 3 0 0 1-4.242-4.242" /><path d="M17.479 17.499a10.75 10.75 0 0 1-15.188-5.15 1 1 0 0 1 0-.698 10.75 10.75 0 0 1 4.239-5.141M2 2l20 20" /></svg>
+              <svg data-eye hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.291 12.349a1 1 0 0 1 0-.698 10.75 10.75 0 0 1 19.418 0 1 1 0 0 1 0 .698 10.75 10.75 0 0 1-19.418 0" /><circle cx="12" cy="12" r="3" /></svg>
+            </button>
+          </div>
+          {{ field_error('password') }}
+        </div>
+        <div class="field">
+          <label for="confirm_password">Confirm password</label>
+          <div class="input-frame">
+            <input id="confirm_password" name="confirm_password" type="password" autocomplete="new-password" placeholder="Re-enter your password" required />
+            <button type="button" class="password-toggle" aria-controls="confirm_password" aria-label="Show confirmation password">
+              <svg data-eye-off viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.733 5.076a10.7 10.7 0 0 1 10.976 6.575 1 1 0 0 1 0 .698 10.8 10.8 0 0 1-1.444 2.49M14.084 14.158a3 3 0 0 1-4.242-4.242" /><path d="M17.479 17.499a10.75 10.75 0 0 1-15.188-5.15 1 1 0 0 1 0-.698 10.75 10.75 0 0 1 4.239-5.141M2 2l20 20" /></svg>
+              <svg data-eye hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.291 12.349a1 1 0 0 1 0-.698 10.75 10.75 0 0 1 19.418 0 1 1 0 0 1 0 .698 10.75 10.75 0 0 1-19.418 0" /><circle cx="12" cy="12" r="3" /></svg>
+            </button>
+          </div>
+          {{ field_error('confirm_password') }}
+        </div>
+
+        <p id="registerError" class="error" role="alert" {{ '' if error else 'hidden' }}>{{ error or '' }}</p>
+        <p class="note">New accounts are created with <strong>Staff</strong> access. Owner accounts are set up by the shop owner on the shop computer.</p>
+
+        <button type="submit" class="submit-button">Send request</button>
+      </form>
+
+      <p class="sign-in">Already have an account? <a href="{{ url_for('auth.login') }}">Sign in</a></p>
+    </main>
+  </div>
+</body>
+</html>

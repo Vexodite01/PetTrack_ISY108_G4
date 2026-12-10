@@ -1,0 +1,15 @@
+{% extends layout %}
+{% block page %}
+<div class="pg-error" data-page="error" data-title="{{ status }} · PetTrack">
+  <main class="w-full px-4 sm:px-8 pt-8 pb-11">
+    <div class="mx-auto mt-10 max-w-[560px] rounded-[18px] border border-frame bg-white px-8 pb-10 pt-12 shadow-card text-center">
+      <div class="text-[10px] font-semibold uppercase tracking-wide text-muted">
+        {% if status == 403 %}Access restricted{% elif status == 404 %}Not found{% else %}Error {{ status }}{% endif %}
+      </div>
+      <h1 class="mt-4 text-2xl font-bold">{% if status == 403 %}Owner approval required{% elif status == 404 %}We couldn’t find that{% else %}Something needs attention{% endif %}</h1>
+      <p class="mt-5 text-xs leading-6 text-muted">{{ message }}</p>
+      <a href="{{ '/overview' if current_user else '/login' }}" class="mt-10 inline-flex h-11 items-center justify-center rounded-xl border border-frame bg-brand px-6 text-xs font-semibold hover:bg-brand-dark">{{ 'Back to dashboard' if current_user else 'Go to sign in' }}</a>
+    </div>
+  </main>
+</div>
+{% endblock %}

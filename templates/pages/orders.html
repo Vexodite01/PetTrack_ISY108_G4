@@ -1,0 +1,445 @@
+{% extends layout %}
+{% from "components/kpi.html" import kpi %}
+{% block page %}
+<div class="pg-orders flex flex-1 flex-col" data-page="orders" data-title="Purchase Orders · PetTrack">
+    <main class="pt-page flex-1">
+
+      <div class="pt-page-head">
+        <h1 class="pt-page-title">Purchase Orders</h1>
+        <div class="pt-page-actions">
+          {% if can('suppliers.manage') %}<button id="suppliersBtn" type="button" class="inline-flex h-10 min-w-[128px] items-center justify-center gap-2 whitespace-nowrap rounded-[10px] border border-frame bg-surface px-4 text-xs font-semibold transition-colors hover:bg-line" title="Add or edit suppliers">
+            <svg class="h-4 w-4 shrink-0 text-navy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7"/></svg>
+            Suppliers</button>{% endif %}
+          {% if can('po.create') %}<button id="createPoBtn" type="button" class="h-10 min-w-[141px] whitespace-nowrap rounded-[10px] border border-frame bg-brand px-4 text-xs font-semibold transition-colors hover:bg-brand-dark">+ Create PO</button>{% endif %}
+        </div>
+      </div>
+
+      <!-- KPI cards (shared macro) -->
+      <section class="pt-kpi-row pt-kpi-row-3" aria-label="Purchase order summary">
+        {% call kpi('Awaiting approval', '0', 'Owner review needed', value_id='kpiPending') %}
+          <span class="flex size-7 shrink-0 items-center justify-center bg-brand text-white kpi-icon"><i data-lucide="minus" class="size-4 stroke-[3]"></i></span>
+        {% endcall %}
+        {% call kpi('Approved orders', '0', 'Approved or sent, not yet received', value_id='kpiApproved', sub_id='kpiApprovedSub') %}
+          <span class="flex size-7 shrink-0 items-center justify-center bg-brand text-white kpi-icon"><i data-lucide="check" class="size-4 stroke-[3]"></i></span>
+        {% endcall %}
+        {% call kpi('Orders this month', '0', '₱0 total', value_id='kpiMonth', sub_id='kpiMonthTotal', label_id='kpiMonthLabel') %}
+          <span class="flex size-7 shrink-0 items-center justify-center bg-brand text-white kpi-icon"><i data-lucide="receipt-text" class="size-4 stroke-[3]"></i></span>
+        {% endcall %}
+      </section>
+
+      <!-- Table card -->
+      <section class="mt-[22px] flex flex-col rounded-[18px] border border-frame bg-white p-4 shadow-card sm:p-[23px] xl:min-h-[600px] xl:pb-[29px]">
+        <div id="tabs" class="flex flex-wrap gap-2" role="tablist" aria-label="Filter by status">
+          <button type="button" role="tab" data-tab="all" class="h-10 whitespace-nowrap rounded-[10px] border border-transparent bg-surface px-4 text-xs font-semibold transition-colors xl:w-[119px]">All orders</button>
+          <button type="button" role="tab" data-tab="awaiting" class="h-10 whitespace-nowrap rounded-[10px] border border-transparent bg-surface px-4 text-xs font-semibold transition-colors xl:w-[174px]">Awaiting approval</button>
+          <button type="button" role="tab" data-tab="approved" class="h-10 whitespace-nowrap rounded-[10px] border border-transparent bg-surface px-4 text-xs font-semibold transition-colors xl:w-[117px]">Approved</button>
+          <button type="button" role="tab" data-tab="received" class="h-10 whitespace-nowrap rounded-[10px] border border-transparent bg-surface px-4 text-xs font-semibold transition-colors xl:w-[116px]">Received</button>
+          <button type="button" role="tab" data-tab="drafts" class="h-10 whitespace-nowrap rounded-[10px] border border-transparent bg-surface px-4 text-xs font-semibold transition-colors xl:w-[90px]">Drafts</button>
+        </div>
+
+        <div class="mt-5 flex flex-wrap items-start justify-between gap-3">
+          <label class="flex h-[42px] w-full max-w-[375px] items-center gap-3 rounded-[10px] border border-frame bg-surface px-3.5 focus-within:shadow-[0_0_0_2px_#926A08]">
+            <i data-lucide="search" class="h-4 w-4 text-navy"></i>
+            <input id="poSearch" name="purchase_order_search" aria-label="Search PO number or supplier" type="search" placeholder="Search PO number or supplier..." autocomplete="off" class="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-muted">
+          </label>
+          <select id="monthFilter" name="order_month" aria-label="Filter by month" class="pt-select w-[178px]"></select>
+        </div>
+
+        <div class="mt-[26px] w-full overflow-x-auto">
+          <div class="min-w-[820px]">
+            <div class="po-grid h-[37px] rounded-[7px] border border-frame bg-surface px-3 text-[11px] font-medium">
+              <div>PO number</div><div>Supplier</div><div>Order date</div><div>Items</div><div>Total</div><div>Status</div><div>Action</div>
+            </div>
+            <div id="poRows" role="rowgroup"></div>
+          </div>
+        </div>
+
+        <div class="mt-8 flex flex-wrap items-center justify-between gap-3 xl:mt-auto xl:pt-8">
+          <div id="tableFooter" class="text-[11px] text-muted">Recent purchase orders</div>
+          <div class="flex gap-3">
+            <button id="prevPage" type="button" class="h-10 min-w-[100px] rounded-[10px] bg-surface px-5 text-xs font-semibold transition-colors hover:bg-line">Previous</button>
+            <button id="nextPage" type="button" class="h-10 min-w-[108px] rounded-[10px] border border-frame bg-brand px-6 text-xs font-semibold transition-colors hover:bg-brand-dark">Next</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Handover banner -->
+      <section class="mt-[22px] flex min-h-[69px] items-center gap-4 rounded-[14px] border border-frame bg-brand/[.55] px-5 py-3">
+        <i data-lucide="clipboard-check" class="nav-icon-fill h-5 w-5 shrink-0 text-navy"></i>
+        <div>
+          <div class="text-[13px] font-semibold">From request to receipt</div>
+          <div class="mt-1.5 text-[11px] text-ink/75">Create PO → Owner approves → print or download the PO and send it to the supplier → Owner marks it as sent → receive and inspect the delivery. Stock changes only when accepted items are received.</div>
+        </div>
+      </section>
+    </main>
+
+  <!-- ============ DRAWER: Purchase Order Detail (Awaiting Delivery) ============ -->
+  <div id="drawerDetail" class="layer fixed inset-0 z-50 hidden" role="dialog" aria-modal="true" aria-labelledby="dtNumber">
+    <div data-close class="overlay absolute inset-0 bg-black/25"></div>
+    <aside class="drawer-panel absolute right-0 top-0 flex h-full w-full max-w-[600px] flex-col rounded-l-[18px] border border-frame bg-white shadow-card">
+      <div class="flex-1 overflow-y-auto px-8 pt-8">
+        <div class="flex items-start justify-between gap-4">
+          <div class="pt-2 text-[10px] font-semibold text-muted">PURCHASE ORDER</div>
+          <button data-close data-autofocus type="button" class="h-11 whitespace-nowrap rounded-[10px] bg-surface px-4 text-xs font-semibold">Close order</button>
+        </div>
+        <h2 id="dtNumber" class="mt-5 text-3xl font-bold">PO-0000</h2>
+        <div id="dtBadge" class="mt-5"></div>
+
+        <h3 id="dtSupplier" class="mt-10 text-2xl font-semibold"></h3>
+
+        <div class="mt-8 grid grid-cols-2 gap-4">
+          <div>
+            <div class="text-xs font-medium text-muted">Order date</div>
+            <div id="dtOrderDate" class="mt-2 text-sm"></div>
+          </div>
+          <div>
+            <div class="text-xs font-medium text-muted">Expected delivery</div>
+            <div id="dtExpected" class="mt-2 text-sm"></div>
+          </div>
+        </div>
+
+        <h3 class="mt-10 text-base font-semibold">Ordered items</h3>
+        <ul id="dtItems" class="mt-4 divide-y divide-line text-xs"></ul>
+
+        <div class="mt-6 flex items-center justify-between border-t border-line pt-6">
+          <div class="text-xs font-medium">Purchase order total</div>
+          <div id="dtTotal" class="text-2xl font-bold"></div>
+        </div>
+
+        <h3 class="mt-10 text-base font-semibold">Internal shop record</h3>
+        <p class="mt-3 text-xs text-muted">Supplier details are for internal ordering and receiving.</p>
+        <section class="mt-5" aria-labelledby="dtActivityTitle">
+          <h3 id="dtActivityTitle" class="text-xs font-bold">Order activity</h3>
+          <ul id="dtActivity" class="mt-2 space-y-2 text-xs text-muted"></ul>
+          <p id="dtRejection" class="mt-2 text-xs text-muted"></p>
+        </section>
+      </div>
+      <div class="px-8 pb-8 pt-6 space-y-3">
+        <div id="dtDocument" class="hidden rounded-xl border border-frame bg-surface px-4 py-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs font-semibold">Purchase order document</div>
+            <div class="flex flex-wrap gap-2">
+              <a id="dtDocView" href="#" target="_blank" rel="noopener" class="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-frame bg-white px-3 text-xs font-semibold hover:bg-line"><i data-lucide="file-text" class="h-4 w-4"></i>View</a>
+              <a id="dtDocPrint" href="#" target="_blank" rel="noopener" class="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-frame bg-white px-3 text-xs font-semibold hover:bg-line"><i data-lucide="printer" class="h-4 w-4"></i>Print</a>
+              <button id="dtDocPdf" type="button" class="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-frame bg-white px-3 text-xs font-semibold hover:bg-line"><i data-lucide="download" class="h-4 w-4"></i>Download PDF</button>
+            </div>
+          </div>
+          <p class="mt-2 text-[11px] text-muted">Send it to the supplier yourself (e-mail, Messenger or in person). PetTrack does not send it.</p>
+        </div>
+        <p id="dtSendNote" class="hidden text-[11px] text-muted">Downloading or printing does not mark the order as sent. Confirm it only after the supplier has received it.</p>
+        <button id="dtSend" type="button" class="hidden h-11 w-full items-center gap-2 whitespace-nowrap rounded-[10px] bg-ink px-4 text-left text-xs font-semibold text-white transition-colors hover:bg-frame"><i data-lucide="send" class="h-4 w-4"></i>Mark as sent to supplier</button>
+        <p id="dtNotSent" class="hidden rounded-[10px] bg-brand-soft px-3.5 py-3 text-[11px] text-ink">Approved, waiting to be sent. The owner marks it as sent after sending the purchase order; then the delivery can be received.</p>
+        <a id="dtReceive" href="/inspection" class="flex h-11 w-full items-center whitespace-nowrap rounded-[10px] border border-frame bg-brand px-4 text-xs font-semibold transition-colors hover:bg-brand-dark">Receive Items</a>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ============ DRAWER: Purchase Order Review ============ -->
+  <div id="drawerReview" class="layer fixed inset-0 z-50 hidden" role="dialog" aria-modal="true" aria-labelledby="rvNumber">
+    <div data-close class="overlay absolute inset-0 bg-black/25"></div>
+    <aside class="drawer-panel absolute right-0 top-0 flex h-full w-full max-w-[600px] flex-col rounded-l-[18px] border border-frame bg-white shadow-card">
+      <div class="min-h-0 flex-1 overflow-y-auto px-5 pt-5 sm:px-8">
+        <div class="flex items-center justify-between gap-4">
+          <div id="rvLabel" class="text-[10px] font-bold">PURCHASE ORDER</div>
+          <button data-close data-autofocus type="button" class="flex h-11 w-[38px] items-center justify-center rounded-xl bg-surface hover:bg-line focus-visible:outline-warning" aria-label="Close">
+            <i data-lucide="x" class="size-4 stroke-[4]"></i>
+          </button>
+        </div>
+        <h2 id="rvNumber" class="mt-3 text-[30px] font-extrabold leading-tight"></h2>
+        <div id="rvBadge" class="mt-3.5 sm:-ml-6"></div>
+
+        <h3 id="rvSupplier" class="mt-9 text-xl font-bold"></h3>
+
+        <div class="mt-10 text-xs font-medium sm:mt-[60px]">Created by</div>
+        <div id="rvCreatedBy" class="mt-2.5 flex min-h-[47px] items-center rounded-[10px] border border-frame bg-surface px-3.5 py-2 text-xs font-semibold"></div>
+
+        <div class="mt-6 grid grid-cols-2 gap-3 sm:gap-4">
+          <div>
+            <div class="text-xs font-medium">Order date</div>
+            <div id="rvOrderDate" class="mt-2.5 flex min-h-[47px] items-center rounded-[10px] border border-frame bg-surface px-3.5 py-2 text-xs font-semibold"></div>
+          </div>
+          <div>
+            <div class="text-xs font-medium">Expected delivery</div>
+            <div id="rvExpected" class="mt-2.5 flex min-h-[47px] items-center rounded-[10px] border border-frame bg-surface px-3.5 py-2 text-xs font-semibold"></div>
+          </div>
+        </div>
+
+        <h3 class="mt-9 text-base font-semibold">Order items</h3>
+        <div class="mt-5 review-items-grid border-b border-frame pb-3 text-xs font-medium">
+          <div>Product</div><div>Qty</div><div>Subtotal</div>
+        </div>
+        <div id="rvItems" class="text-xs"></div>
+        <div class="mt-1 flex items-baseline justify-between border-t border-line pt-4">
+          <div class="text-sm font-medium">Total:</div>
+          <div id="rvTotal" class="text-[26px] font-extrabold sm:pr-5"></div>
+        </div>
+
+        <div class="mt-10 rounded-xl border border-frame bg-brand-soft px-4 py-3.5">
+          <div class="text-xs font-semibold">Approval does not change inventory</div>
+          <div class="mt-1.5 text-xs">Stock is updated only after accepted items are received.</div>
+        </div>
+
+        <h3 class="mt-9 text-sm font-semibold">Activity</h3>
+        <ul id="rvActivity" class="mt-4 space-y-2 text-xs"></ul>
+        <div class="mt-3 flex flex-wrap items-center justify-end gap-2 pb-3">
+          <input id="rvRejectReason" type="text" maxlength="255" placeholder="Reason for rejecting (optional)" class="hidden h-9 min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 text-xs outline-none focus:shadow-[0_0_0_2px_#926A08]" />
+          <button id="rvReject" type="button" class="h-9 whitespace-nowrap rounded-lg bg-surface px-3 text-xs font-semibold hover:underline">Reject</button>
+        </div>
+        <p id="rvError" class="hidden pb-3 text-xs font-medium text-danger" role="alert"></p>
+      </div>
+      <div class="shrink-0 px-4 pb-5 sm:px-7">
+        <div class="flex gap-3 border-t border-frame pt-5">
+          <button data-close type="button" class="h-11 w-20 shrink-0 rounded-xl bg-surface px-3 text-xs font-semibold hover:bg-line sm:w-28">Cancel</button>
+          <button id="rvApprove" type="button" class="h-11 flex-1 rounded-xl border border-frame bg-brand px-3 text-xs font-semibold transition-colors hover:bg-brand-dark">Approve order</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ============ MODAL: Create Purchase Order ============ -->
+  <div id="modalCreate" class="layer fixed inset-0 z-50 hidden" role="dialog" aria-modal="true" aria-labelledby="createTitle">
+    <div data-close class="overlay absolute inset-0 bg-black/25"></div>
+    <div class="pointer-events-none absolute inset-0 flex items-start justify-center overflow-y-auto p-4 sm:items-center">
+      <form id="createForm" novalidate class="modal-panel pointer-events-auto relative my-auto w-full max-w-[816px] rounded-[18px] border border-frame bg-white p-6 shadow-card sm:px-8 sm:pb-5 sm:pt-8">
+        <button data-close type="button" class="absolute right-5 top-5 flex h-11 w-[38px] items-center justify-center rounded-xl bg-surface hover:bg-line sm:right-6" aria-label="Close">
+          <i data-lucide="x" class="size-4 stroke-[4]"></i>
+        </button>
+        <div class="pr-12 text-[10px] font-bold">REPLENISHMENT</div>
+        <h2 id="createTitle" class="mt-5 text-[25px] font-bold leading-tight">Create purchase order</h2>
+        <p id="createNumber" class="mt-3 text-xs"></p>
+
+        <div class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
+          <div>
+            <div class="flex h-5 items-center justify-between gap-3">
+              <label for="createSupplierSearch" id="createSupplierLabel" class="text-xs font-medium">Supplier</label>
+              {% if can('suppliers.manage') %}<button id="quickSupplierBtn" type="button" class="text-xs font-semibold text-warning hover:underline">+ Add supplier</button>{% endif %}
+            </div>
+            <div id="createSupplierPicker" class="pt-combo mt-2.5">
+              <input id="createSupplier" name="supplier_id" type="hidden">
+              <input id="createSupplierSearch" type="text" data-autofocus placeholder="Type a supplier name" class="pt-combo-input h-[47px] w-full rounded-xl border border-frame bg-surface px-3.5 text-xs font-bold outline-none focus:shadow-[0_0_0_2px_#926A08]">
+              <button type="button" class="pt-combo-toggle" tabindex="-1" aria-label="Show suppliers"><i data-lucide="chevron-down"></i></button>
+            </div>
+          </div>
+          <div>
+            <label for="createExpected" class="block h-5 text-xs font-medium leading-5">Expected delivery</label>
+            <input id="createExpected" name="expected_date" type="date" required class="mt-2.5 h-[47px] w-full min-w-0 rounded-xl border border-frame bg-surface px-3.5 text-xs font-bold outline-none focus:shadow-[0_0_0_2px_#926A08]">
+          </div>
+        </div>
+
+        <h3 class="mt-8 text-base font-bold">Order items</h3>
+        <div class="mt-5 overflow-x-auto p-0.5">
+          <div class="min-w-[550px]">
+            <div class="line-grid border-b border-frame pb-4 text-xs font-medium">
+              <div>Product</div><div>Qty</div><div>Purchase cost</div><div>Subtotal</div><div></div>
+            </div>
+            <div id="createRows"></div>
+          </div>
+        </div>
+        <button id="addItemBtn" type="button" class="mt-5 h-11 min-w-[140px] whitespace-nowrap rounded-xl border border-frame bg-success/40 px-4 text-xs font-semibold transition-colors hover:bg-success/50">+ Add item</button>
+
+        <div class="mt-4 flex flex-wrap items-baseline justify-between gap-x-5 gap-y-2 sm:pr-14">
+          <div id="createSummary" class="text-xs">0 line items · 0 units</div>
+          <div class="flex items-baseline gap-5">
+            <div class="text-sm font-medium">Order total:</div>
+            <div id="createTotal" class="text-2xl font-extrabold">₱0</div>
+          </div>
+        </div>
+
+        <div class="mt-8 rounded-xl border border-frame bg-brand-soft px-4 py-3.5">
+          <div class="text-xs font-semibold">Owner approval required</div>
+          <div class="mt-1.5 text-xs font-semibold">Staff can submit a request. Only the owner can approve this order.</div>
+        </div>
+
+        <p id="createError" role="alert" class="mt-4 hidden text-xs font-medium text-danger"></p>
+
+        <div class="mt-12 flex gap-3 border-t border-frame pt-5 sm:-mx-1 sm:mt-20">
+          <button data-close type="button" class="h-11 w-20 shrink-0 rounded-xl bg-surface px-3 text-xs font-semibold hover:bg-line sm:w-28">Cancel</button>
+          <button id="createSubmit" type="submit" class="min-h-11 flex-1 rounded-xl border border-frame bg-brand px-3 text-xs font-semibold transition-colors hover:bg-brand-dark disabled:opacity-50">Submit for approval</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============ MODAL: Purchase Order Received (Delivery received) ============ -->
+  <div id="modalReceived" class="layer fixed inset-0 z-50 hidden" role="dialog" aria-modal="true" aria-labelledby="rcTitle">
+    <div data-close class="overlay absolute inset-0 bg-black/25"></div>
+    <div class="pointer-events-none absolute inset-0 flex items-center justify-center overflow-y-auto p-4">
+      <div class="modal-panel pointer-events-auto relative w-full max-w-[600px] rounded-[18px] border border-frame bg-white p-6 shadow-card sm:p-8">
+        <button data-close data-autofocus type="button" class="absolute right-5 top-5 flex h-11 w-9 items-center justify-center rounded-xl bg-surface" aria-label="Close">
+          <i data-lucide="x" class="h-4 w-4"></i>
+        </button>
+        <h2 id="rcTitle" class="mt-6 text-2xl font-bold">Delivery received</h2>
+        <p id="rcSub" class="mt-5 text-xs text-muted"></p>
+        <p id="rcAccepted" class="mt-10 text-base font-semibold"></p>
+        <p id="rcNote" class="mt-4 text-xs text-muted"></p>
+        <h3 class="mt-5 text-xs font-bold">Order activity</h3>
+        <ul id="rcActivity" class="mt-2 space-y-2 text-xs text-muted"></ul>
+        <a id="rcDocLink" href="#" target="_blank" rel="noopener" class="mt-10 hidden text-xs font-semibold text-ink underline underline-offset-2">View the purchase order document</a>
+        <a href="/products" class="mt-6 flex h-10 w-full items-center whitespace-nowrap rounded-[10px] border border-frame bg-brand px-4 text-xs font-semibold transition-colors hover:bg-brand-dark">View updated inventory</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ MODAL: Owner approval required ============ -->
+  <div id="modalOwner" class="layer fixed inset-0 z-50 hidden" role="dialog" aria-modal="true" aria-labelledby="ownerTitle" aria-describedby="ownerAccess">
+    <div data-close class="overlay absolute inset-0 bg-black/25"></div>
+    <div class="pointer-events-none absolute inset-0 flex items-start justify-center overflow-y-auto p-4">
+      <div class="modal-panel pointer-events-auto relative my-auto flex min-h-[330px] w-full max-w-[560px] flex-col rounded-[18px] border border-frame bg-white px-6 pb-9 pt-16 shadow-card sm:min-h-[404px] sm:px-8 sm:pb-[52px] sm:pt-12">
+        <button data-close type="button" class="absolute right-5 top-5 flex h-11 w-[38px] items-center justify-center rounded-xl bg-surface hover:bg-line sm:right-6" aria-label="Close">
+          <i data-lucide="x" class="size-4 stroke-[4]"></i>
+        </button>
+        <h2 id="ownerTitle" class="my-auto py-5 text-center text-2xl font-bold sm:text-[26px]">Owner approval required</h2>
+        <p class="-mt-4 pb-4 text-center text-xs text-muted">You’re signed in with Staff access. Only the shop owner can approve, reject or send orders.</p>
+        <p id="ownerAccess" class="sr-only">You’re signed in with Staff access.</p>
+        <button data-close data-autofocus type="button" class="mt-8 h-11 w-full shrink-0 rounded-xl border border-frame bg-brand px-4 text-xs font-semibold transition-colors hover:bg-brand-dark">Back to order</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ MODAL: Purchase order submitted (Frame 17) ============ -->
+  <div id="modalSubmitted" class="layer fixed inset-0 z-50 hidden" role="dialog" aria-modal="true" aria-labelledby="sbTitle" aria-describedby="sbSub">
+    <div data-close class="overlay absolute inset-0 bg-black/25"></div>
+    <div class="pointer-events-none absolute inset-0 flex items-start justify-center overflow-y-auto p-4">
+      <div class="modal-panel pointer-events-auto relative my-auto w-full max-w-[600px] rounded-[18px] border border-frame bg-white px-6 pb-8 pt-8 shadow-card sm:px-8 sm:pb-[50px] sm:pt-[38px]">
+        <button data-close type="button" class="absolute right-5 top-5 flex h-11 w-[38px] items-center justify-center rounded-xl bg-surface hover:bg-line sm:right-6" aria-label="Close">
+          <i data-lucide="x" class="size-4 stroke-[4]"></i>
+        </button>
+        <div class="flex size-14 items-center justify-center rounded-full bg-success-soft">
+          <i data-lucide="check" class="h-6 w-6 text-navy"></i>
+        </div>
+        <h2 id="sbTitle" class="mt-8 text-2xl font-bold leading-tight sm:mt-[52px] sm:text-[26px]">Purchase order submitted</h2>
+        <p id="sbSub" class="sr-only"></p>
+        <div class="mt-8 space-y-5 rounded-[14px] border border-frame bg-surface px-[17px] pb-6 pt-[17px] text-xs sm:mt-12 sm:min-h-[144px] sm:space-y-6">
+          <div class="grid grid-cols-[minmax(0,7fr)_minmax(0,5fr)] gap-3">
+            <div class="text-muted">Supplier</div>
+            <div id="sbSupplier" class="break-words font-semibold"></div>
+          </div>
+          <div class="grid grid-cols-[minmax(0,7fr)_minmax(0,5fr)] gap-3">
+            <div class="text-muted">Line items / total units</div>
+            <div id="sbLines" class="break-words font-semibold"></div>
+          </div>
+          <div class="grid grid-cols-[minmax(0,7fr)_minmax(0,5fr)] gap-3">
+            <div class="text-muted">Order total</div>
+            <div id="sbTotal" class="break-words font-semibold"></div>
+          </div>
+        </div>
+        <button data-close data-autofocus type="button" class="mt-8 h-11 w-full rounded-xl border border-frame bg-brand px-4 text-xs sm:mt-12 font-semibold transition-colors hover:bg-brand-dark">View orders</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ MODAL: Purchase order approved (Frame 18) ============ -->
+  <div id="modalApproved" class="layer fixed inset-0 z-50 hidden" role="dialog" aria-modal="true" aria-labelledby="apTitle">
+    <div data-close class="overlay absolute inset-0 bg-black/25"></div>
+    <div class="pointer-events-none absolute inset-0 flex items-start justify-center overflow-y-auto p-4">
+      <div class="modal-panel pointer-events-auto relative my-auto w-full max-w-[600px] rounded-[18px] border border-frame bg-white px-6 pb-8 pt-8 shadow-card sm:px-8 sm:pb-[50px] sm:pt-[38px]">
+        <button data-close type="button" class="absolute right-5 top-5 flex h-11 w-[38px] items-center justify-center rounded-xl bg-surface hover:bg-line sm:right-6" aria-label="Close">
+          <i data-lucide="x" class="size-4 stroke-[4]"></i>
+        </button>
+        <div class="flex size-14 items-center justify-center rounded-full bg-success-soft">
+          <i data-lucide="check" class="h-6 w-6 text-navy"></i>
+        </div>
+        <h2 id="apTitle" class="mt-8 text-2xl font-bold leading-tight sm:mt-[52px] sm:text-[26px]">Purchase order approved</h2>
+        <div class="mt-8 space-y-5 rounded-[14px] border border-frame bg-surface px-[17px] pb-6 pt-[17px] text-xs sm:mt-12 sm:min-h-[144px] sm:space-y-6">
+          <div class="grid grid-cols-[minmax(0,7fr)_minmax(0,5fr)] gap-3">
+            <div class="text-muted">Purchase order</div>
+            <div id="apPo" class="break-words font-semibold"></div>
+          </div>
+          <div class="grid grid-cols-[minmax(0,7fr)_minmax(0,5fr)] gap-3">
+            <div class="text-muted">Approved total</div>
+            <div id="apTotal" class="break-words font-semibold"></div>
+          </div>
+          <div class="grid grid-cols-[minmax(0,7fr)_minmax(0,5fr)] gap-3">
+            <div class="text-muted">Next step</div>
+            <div class="break-words font-semibold">Print or download the PO, send it to the supplier, then mark it as sent</div>
+          </div>
+        </div>
+        <div class="mt-8 flex gap-3 sm:mt-12">
+          <button data-close type="button" class="h-11 flex-1 rounded-xl border border-frame bg-white px-4 text-xs font-semibold hover:bg-line">Back to orders</button>
+          <button id="apContinue" data-autofocus type="button" class="h-11 flex-1 rounded-xl border border-frame bg-brand px-4 text-xs font-semibold transition-colors hover:bg-brand-dark">Continue to Order</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ============ MODAL: Supplier records (Owner) ============ -->
+  <div id="modalSuppliers" class="layer fixed inset-0 z-50 hidden" role="dialog" aria-modal="true" aria-labelledby="supTitle">
+    <div data-close class="overlay absolute inset-0 bg-black/25"></div>
+    <div class="pointer-events-none absolute inset-0 flex items-start justify-center overflow-y-auto p-4 sm:items-center">
+      <form id="supplierForm" class="modal-panel pointer-events-auto relative my-auto w-full max-w-[816px] rounded-[18px] border border-frame bg-white p-6 shadow-card sm:px-8 sm:pb-6 sm:pt-8">
+        <button data-close type="button" class="absolute right-5 top-5 flex h-11 w-[38px] items-center justify-center rounded-xl bg-surface hover:bg-line sm:right-6" aria-label="Close"><i data-lucide="x" class="size-4 stroke-[4]"></i></button>
+        <div class="pr-12 text-[10px] font-bold">SUPPLIER RECORDS</div>
+        <h2 id="supTitle" class="mt-5 text-[25px] font-bold leading-tight">Suppliers</h2>
+        <p class="mt-3 text-xs text-muted">Add suppliers and manage their contact details.</p>
+        <p id="supSaved" role="status" class="mt-3 text-xs font-semibold text-success"></p>
+        <div id="supplierList" class="mt-6 max-h-[260px] overflow-y-auto divide-y divide-line rounded-xl border border-frame text-xs"></div>
+        <h3 id="supFormTitle" class="mt-8 text-base font-bold">Add a supplier</h3>
+        <input type="hidden" name="supplier_id" />
+        <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <label class="text-xs font-medium">Supplier name (required)<input name="supplier_name" required maxlength="120" class="mt-2 h-[47px] w-full rounded-xl border border-frame bg-surface px-3.5 text-xs font-semibold outline-none focus:shadow-[0_0_0_2px_#926A08]" /></label>
+          <label class="text-xs font-medium">Contact person (optional)<input name="contact_person" maxlength="100" class="mt-2 h-[47px] w-full rounded-xl border border-frame bg-surface px-3.5 text-xs font-semibold outline-none focus:shadow-[0_0_0_2px_#926A08]" /></label>
+          <label class="text-xs font-medium">Phone (optional)<input name="phone" maxlength="30" class="mt-2 h-[47px] w-full rounded-xl border border-frame bg-surface px-3.5 text-xs font-semibold outline-none focus:shadow-[0_0_0_2px_#926A08]" /></label>
+          <label class="text-xs font-medium">Email (optional)<input name="email" type="email" maxlength="150" class="mt-2 h-[47px] w-full rounded-xl border border-frame bg-surface px-3.5 text-xs font-semibold outline-none focus:shadow-[0_0_0_2px_#926A08]" /></label>
+          <label class="text-xs font-medium sm:col-span-2">Address (optional)<input name="address" maxlength="255" class="mt-2 h-[47px] w-full rounded-xl border border-frame bg-surface px-3.5 text-xs font-semibold outline-none focus:shadow-[0_0_0_2px_#926A08]" /></label>
+          <label class="flex items-center gap-2 text-xs font-medium"><input type="checkbox" name="is_active" checked /> Active (available for new orders)</label>
+        </div>
+        <p id="supError" role="alert" class="mt-4 hidden text-xs font-medium text-danger"></p>
+        <div class="mt-8 flex gap-3 border-t border-frame pt-5">
+          <button id="supReset" type="button" class="h-11 w-28 shrink-0 rounded-xl bg-surface px-3 text-xs font-semibold hover:bg-line">New</button>
+          <button data-close type="button" class="h-11 rounded-xl border border-frame bg-white px-4 text-xs font-semibold hover:bg-line">Done</button>
+          <button id="supSubmit" type="submit" class="min-h-11 flex-1 rounded-xl border border-frame bg-brand px-3 text-xs font-semibold transition-colors hover:bg-brand-dark">Save supplier</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============ MODAL: Confirm the order was sent (Owner) ============ -->
+  <div id="modalSendConfirm" class="layer fixed inset-0 z-[60] hidden" role="dialog" aria-modal="true" aria-labelledby="scTitle" aria-describedby="scText">
+    <div data-close class="overlay absolute inset-0 bg-black/25"></div>
+    <div class="pointer-events-none absolute inset-0 flex items-center justify-center overflow-y-auto p-4">
+      <div class="modal-panel pointer-events-auto relative w-full max-w-[520px] rounded-[18px] border border-frame bg-white px-6 pb-7 pt-8 shadow-card sm:px-8">
+        <button data-close type="button" class="absolute right-5 top-5 flex h-11 w-[38px] items-center justify-center rounded-xl bg-surface hover:bg-line" aria-label="Close"><i data-lucide="x" class="size-4 stroke-[4]"></i></button>
+        <div class="pr-12 text-[10px] font-bold">PURCHASE ORDER</div>
+        <h2 id="scTitle" class="mt-4 text-[22px] font-bold leading-tight">Mark <span id="scPo"></span> as sent?</h2>
+        <p id="scText" class="mt-4 text-xs leading-5">Confirm that this purchase order has been sent to the supplier.</p>
+        <p class="mt-2 text-[11px] text-muted">Your name and the time are recorded. The order then waits for delivery and can be received.</p>
+        <p id="scError" role="alert" class="mt-3 hidden text-xs font-medium text-danger"></p>
+        <div class="mt-7 flex gap-3 border-t border-frame pt-5">
+          <button data-close type="button" class="h-11 w-28 shrink-0 rounded-xl bg-surface px-3 text-xs font-semibold hover:bg-line">Cancel</button>
+          <button id="scConfirm" type="button" class="min-h-11 flex-1 rounded-xl border border-frame bg-brand px-3 text-xs font-semibold transition-colors hover:bg-brand-dark disabled:opacity-50">Yes, it was sent</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if can('suppliers.manage') %}
+  <!-- ============ MODAL: Quick add supplier (from Create PO; keeps the order being prepared) ============ -->
+  <div id="modalQuickSupplier" class="layer fixed inset-0 z-[60] hidden" role="dialog" aria-modal="true" aria-labelledby="qsTitle">
+    <div data-close class="overlay absolute inset-0 bg-black/25"></div>
+    <div class="pointer-events-none absolute inset-0 flex items-center justify-center overflow-y-auto p-4">
+      <form id="quickSupplierForm" class="modal-panel pointer-events-auto relative w-full max-w-[560px] rounded-[18px] border border-frame bg-white px-6 pb-6 pt-8 shadow-card sm:px-8">
+        <button data-close type="button" class="absolute right-5 top-5 flex h-11 w-[38px] items-center justify-center rounded-xl bg-surface hover:bg-line" aria-label="Close"><i data-lucide="x" class="size-4 stroke-[4]"></i></button>
+        <div class="pr-12 text-[10px] font-bold">SUPPLIER RECORDS</div>
+        <h2 id="qsTitle" class="mt-4 text-[22px] font-bold leading-tight">Add a supplier</h2>
+        <p class="mt-2 text-xs text-muted">It is selected for this order right away. Your order lines are kept.</p>
+        <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <label class="text-xs font-medium sm:col-span-2">Supplier name (required)<input name="supplier_name" required maxlength="120" class="mt-2 h-[47px] w-full rounded-xl border border-frame bg-surface px-3.5 text-xs font-semibold outline-none focus:shadow-[0_0_0_2px_#926A08]" /></label>
+          <label class="text-xs font-medium">Contact person (optional)<input name="contact_person" maxlength="100" class="mt-2 h-[47px] w-full rounded-xl border border-frame bg-surface px-3.5 text-xs font-semibold outline-none focus:shadow-[0_0_0_2px_#926A08]" /></label>
+          <label class="text-xs font-medium">Phone (optional)<input name="phone" maxlength="30" class="mt-2 h-[47px] w-full rounded-xl border border-frame bg-surface px-3.5 text-xs font-semibold outline-none focus:shadow-[0_0_0_2px_#926A08]" /></label>
+          <label class="text-xs font-medium">Email (optional)<input name="email" type="email" maxlength="150" class="mt-2 h-[47px] w-full rounded-xl border border-frame bg-surface px-3.5 text-xs font-semibold outline-none focus:shadow-[0_0_0_2px_#926A08]" /></label>
+          <label class="text-xs font-medium">Address (optional)<input name="address" maxlength="255" class="mt-2 h-[47px] w-full rounded-xl border border-frame bg-surface px-3.5 text-xs font-semibold outline-none focus:shadow-[0_0_0_2px_#926A08]" /></label>
+        </div>
+        <p id="qsError" role="alert" class="mt-4 hidden text-xs font-medium text-danger"></p>
+        <div class="mt-7 flex gap-3 border-t border-frame pt-5">
+          <button data-close type="button" class="h-11 w-28 shrink-0 rounded-xl bg-surface px-3 text-xs font-semibold hover:bg-line">Cancel</button>
+          <button id="qsSubmit" type="submit" class="min-h-11 flex-1 rounded-xl border border-frame bg-brand px-3 text-xs font-semibold transition-colors hover:bg-brand-dark disabled:opacity-50">Save and use supplier</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+  <div hidden id="page-data">{{ page_data|tojson }}</div>
+</div>
+{% endblock %}

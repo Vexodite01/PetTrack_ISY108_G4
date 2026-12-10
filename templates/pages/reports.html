@@ -1,0 +1,152 @@
+{% extends layout %}
+{% from "components/kpi.html" import kpi %}
+{% block page %}
+<div class="pg-reports flex-1" data-page="reports" data-title="Reports &amp; Insights · PetTrack">
+  <main class="pt-page">
+
+    <!-- Title row -->
+    <div class="pt-page-head">
+      <h1 class="pt-page-title">Reports &amp; Insights</h1>
+      <div class="pt-page-actions">
+        <div class="relative">
+          <button id="rangeBtn" type="button" aria-controls="rangeMenu" aria-expanded="false" aria-label="Reporting date range" class="flex h-10 items-center justify-between gap-2 whitespace-nowrap rounded-[10px] border border-frame bg-white px-3 text-xs font-semibold text-ink hover:bg-surface focus-visible:ring-2 focus-visible:ring-warning">
+            <i data-lucide="calendar-days" class="size-4 shrink-0" aria-hidden="true"></i><span id="rangeLabel"></span><i data-lucide="chevron-down" class="size-4 shrink-0" aria-hidden="true"></i>
+          </button>
+          <div id="rangeMenu" class="hidden absolute left-0 sm:left-auto sm:right-0 top-12 z-20 w-48 sm:w-[203px] p-1.5 rounded-[18px] border border-frame bg-white shadow-card">
+            <button type="button" data-range="today" class="range-opt w-full text-left px-3 py-2 rounded-lg text-xs font-medium hover:bg-surface">Today</button>
+            <button type="button" data-range="week"  class="range-opt w-full text-left px-3 py-2 rounded-lg text-xs font-medium hover:bg-surface">Last 7 days</button>
+            <button type="button" data-range="month" class="range-opt w-full text-left px-3 py-2 rounded-lg text-xs font-medium hover:bg-surface">This month</button>
+            <button type="button" data-range="all"   class="range-opt w-full text-left px-3 py-2 rounded-lg text-xs font-medium hover:bg-surface">All time</button>
+          </div>
+        </div>
+        <button id="exportBtn" type="button" class="h-10 px-4 sm:w-[159px] rounded-[10px] border border-frame bg-brand hover:bg-brand-dark transition-colors duration-200 text-xs font-semibold text-ink whitespace-nowrap">Export report</button>
+      </div>
+    </div>
+
+    <label class="mt-6 flex h-[42px] w-full max-w-[375px] items-center gap-3 rounded-[10px] border border-frame bg-surface px-3.5 focus-within:shadow-[0_0_0_2px_#926A08]">
+      <i data-lucide="search" class="h-4 w-4 text-navy shrink-0"></i>
+      <input id="reportSearch" type="search" autocomplete="off" aria-label="Filter reports" placeholder="Filter by product, SKU or reference…" class="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-muted">
+    </label>
+
+    <!-- KPI cards (shared macro) -->
+    <section class="pt-kpi-row pt-kpi-row-4 !mt-6" aria-label="Inventory totals">
+      {% call kpi('Inventory value', '', 'PHP · current stock at purchase cost', value_id='kpiValuation', sub_id='kpiValuationSub', prefix='₱ ', data_kpi='valuation') %}
+        <i data-lucide="package-search" class="pt-kpi-glyph"></i>
+      {% endcall %}
+      {% call kpi('Stock received', '', 'Units this week', value_id='kpiIn', data_kpi='in') %}
+        <i data-lucide="package-check" class="pt-kpi-glyph"></i>
+      {% endcall %}
+      {% call kpi('Stock out / sales', '', 'Units this week', value_id='kpiOut', data_kpi='out') %}
+        <i data-lucide="package-minus" class="pt-kpi-glyph"></i>
+      {% endcall %}
+      {% call kpi('Defect & loss value', '', 'PHP · incidents at purchase cost', value_id='kpiDef', prefix='₱ ', data_kpi='def') %}
+        <i data-lucide="package-x" class="pt-kpi-glyph"></i>
+      {% endcall %}
+    </section>
+
+    <!-- Movement + valuation -->
+    <section class="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.87fr)_minmax(0,1fr)]">
+      <div class="rounded-[18px] border border-frame bg-white shadow-card min-w-0 p-4 sm:p-6 xl:pb-3">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 class="pt-card-title">Inventory Movement</h2>
+            <div id="moveSub" class="mt-1 text-[11px] font-medium text-warning"></div>
+          </div>
+          <div class="flex items-center gap-6 xl:mr-[11%] xl:gap-[54px] pt-1 text-[10px] text-ink">
+            <span class="flex items-center gap-2"><span class="size-2.5 rounded-full bg-brand"></span>Stock in</span>
+            <span class="flex items-center gap-2"><span class="size-2.5 rounded-full bg-ink"></span>Stock out</span>
+          </div>
+        </div>
+        <div id="moveChart" class="mt-7 w-full overflow-x-auto sm:mt-[43px] [&_svg]:min-w-[380px]"></div>
+        <div id="salesSummary" class="mt-4 grid grid-cols-2 gap-x-4 gap-y-1 border-t border-line pt-3 text-[11px] sm:grid-cols-4"></div>
+      </div>
+      <div class="rounded-[18px] border border-frame bg-white shadow-card min-w-0 p-4 sm:p-6">
+        <h2 class="pt-card-title">Current Inventory Snapshot</h2>
+        <div class="mt-1.5 text-[11px] text-muted"><span id="reportSnapshotAt"></span> · At purchase cost</div>
+        <div id="valuationList" class="mt-6 flex flex-col gap-3"></div>
+      </div>
+    </section>
+
+    <!-- Low stock + defects -->
+    <section class="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.87fr)_minmax(0,1fr)]">
+      <div class="rounded-[18px] border border-frame bg-white shadow-card min-w-0 p-4 sm:p-6 xl:pb-3">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 class="pt-card-title">Low-stock trend</h2>
+            <div class="mt-1 text-[11px] text-warning">Past stock levels compared with today’s reorder thresholds · Need attention now: <span id="lowNow" class="ml-4 font-semibold"></span></div>
+          </div>
+          <a href="/products?status=attention" class="h-10 px-4 sm:w-[135px] rounded-[10px] bg-brand hover:bg-brand-dark transition-colors duration-200 text-xs font-semibold text-ink inline-flex items-center justify-center whitespace-nowrap">Review items</a>
+        </div>
+        <div id="lowChart" class="mt-6 w-full overflow-x-auto sm:mt-[30px] [&_svg]:min-w-[380px]"></div>
+      </div>
+      <div class="rounded-[18px] border border-frame bg-white shadow-card min-w-0 p-4 sm:p-6">
+        <h2 class="pt-card-title">Defect summary</h2>
+        <div id="defectSub" class="mt-1.5 text-[11px] text-muted"></div>
+        <div id="defectList" class="mt-6 flex flex-col gap-6"></div>
+      </div>
+    </section>
+  </main>
+
+<div id="exportModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-frame/40 p-4" role="dialog" aria-modal="true" aria-labelledby="exportTitle" aria-describedby="exportNote">
+  <div class="relative w-[550px] max-w-full max-h-full overflow-y-auto rounded-[18px] border border-frame bg-white p-6 shadow-card">
+    <button type="button" data-close="exportModal" class="absolute top-5 right-5 grid h-10 w-9 place-items-center rounded-xl bg-surface hover:bg-line" aria-label="Close"><i data-lucide="x" class="size-4"></i></button>
+    <h2 id="exportTitle" class="pr-12 text-xl font-bold">Export your report</h2>
+    <form id="exportForm" class="mt-5 space-y-4">
+      <label class="block text-xs font-semibold">Report type
+        <select id="exportType" class="report-field">
+          {% for key, label in page_data.exports.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+      <fieldset id="exportPeriodGroup">
+        <legend class="text-xs font-semibold">Date range</legend>
+        <select id="exportRange" aria-label="Date range" class="report-field">
+          <option value="today">Today</option><option value="week">Last 7 days</option>
+          <option value="month">This month</option><option value="all">All time</option>
+          <option value="custom">Custom dates</option>
+        </select>
+        <div id="exportDates" class="mt-2 hidden grid-cols-2 gap-3">
+          <label class="text-xs font-medium">From<input id="exportFrom" type="date" disabled class="report-field"></label>
+          <label class="text-xs font-medium">Through<input id="exportTo" type="date" disabled class="report-field"></label>
+        </div>
+      </fieldset>
+      <label id="exportScopeGroup" class="block text-xs font-semibold">Scope
+        <select id="exportScope" class="report-field">
+          <option value="view">Current view · use search</option>
+          <option value="period">All transactions in the selected period</option>
+        </select>
+      </label>
+      <label class="block text-xs font-semibold">File format
+        <select id="exportFormat" aria-describedby="exportFormatHint" class="report-field">
+          <option value="csv">CSV spreadsheet</option><option value="pdf">Print / Save as PDF</option>
+        </select>
+      </label>
+      <p id="exportFormatHint" class="hidden text-xs text-muted" aria-live="polite">Inventory Summary is available as a printable PDF only.</p>
+      <label class="block text-xs font-semibold">Export purpose (optional)
+        <input id="exportPurpose" type="text" maxlength="120" autocomplete="off" class="report-field">
+      </label>
+      <p id="exportNote" class="text-xs text-muted" aria-live="polite"></p>
+      <p id="exportPurposeError" class="hidden text-xs text-danger" role="alert"></p>
+      <button id="prepareBtn" type="submit" class="h-11 w-full rounded-[11px] border border-frame bg-brand px-4 text-xs font-semibold hover:bg-brand-dark disabled:opacity-50">Prepare export</button>
+    </form>
+  </div>
+</div>
+
+<!-- ================= MODAL 21: EXPORT PREPARED ================= -->
+<div id="readyModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-frame/40 p-4" role="dialog" aria-modal="true" aria-labelledby="readyTitle" aria-describedby="readySub readyMsg">
+  <div class="relative w-[560px] max-w-full max-h-full overflow-y-auto rounded-[18px] border border-frame bg-white shadow-card">
+    <div class="flex min-h-[320px] flex-col px-5 pb-8 pt-24 text-center sm:min-h-[399px] sm:px-[31px] sm:pb-[51px] sm:pt-[144px]">
+      <button type="button" data-close="readyModal" class="absolute top-5 right-[23px] grid h-11 w-[38px] place-items-center rounded-xl bg-surface text-ink hover:bg-line" aria-label="Close"><i data-lucide="x" class="size-[18px]" aria-hidden="true"></i></button>
+      <h2 id="readyTitle" class="text-[26px] font-bold leading-8 text-ink">Your report is ready</h2>
+      <div id="readySub" class="mt-3.5 text-[13px] leading-5 text-ink"></div>
+      <p id="readyMsg" class="mt-4 text-xs text-muted" aria-live="polite"></p>
+      <div class="mt-auto pt-6">
+        <button id="doneBtn" type="button" class="h-11 w-full rounded-[11px] border border-frame bg-brand px-4 text-center text-xs font-semibold text-ink hover:bg-brand-dark">Done</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+  <div hidden id="page-data">{{ page_data|tojson }}</div>
+</div>
+{% endblock %}

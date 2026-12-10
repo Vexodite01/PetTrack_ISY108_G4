@@ -1,0 +1,259 @@
+{% extends layout %}
+{% from "components/kpi.html" import kpi %}
+{% block page %}
+<div class="pg-defects flex-1 min-w-0" data-page="defects" data-title="Defective / Missing · PetTrack">
+    <main class="pt-page">
+      <div class="pt-page-head">
+        <h1 class="pt-page-title">Defective / Missing</h1>
+        {% if can('incidents.log') %}<div class="pt-page-actions"><button type="button" data-open-log class="shrink-0 inline-flex items-center justify-center h-10 px-5 sm:min-w-[146px] rounded-[10px] bg-ink text-white text-xs font-semibold whitespace-nowrap hover:bg-frame">+ Log Defect</button></div>{% endif %}
+      </div>
+
+      <!-- KPI cards (shared macro) -->
+      <section aria-label="Incident summary" class="pt-kpi-row pt-kpi-row-3">
+        {% call kpi('Incidents this month', '0', 'Across 0 products', value_id='kpiIncidents', sub_id='kpiProducts', label_id='kpiIncidentsLabel') %}
+          <i data-lucide="siren" class="pt-kpi-glyph"></i>
+        {% endcall %}
+        {% call kpi('Affected units', '0', 'Removed from active stock', value_id='kpiUnits', sub_id='kpiUnitsNote') %}
+          <i data-lucide="shield-x" class="pt-kpi-glyph"></i>
+        {% endcall %}
+        {% call kpi('Inventory loss', '0', 'PHP · at purchase cost', value_id='kpiLoss', prefix='₱ ') %}
+          <i data-lucide="shield-x" class="pt-kpi-glyph"></i>
+        {% endcall %}
+      </section>
+
+      <!-- Table card -->
+      <section class="incident-card mt-5 rounded-[18px] border border-frame bg-white shadow-card p-4 sm:p-6 flex flex-col md:min-h-[585px]">
+        <div id="statusTabs" class="flex flex-wrap gap-2" role="tablist" aria-label="Filter by status">
+          {% for value, label in [('all', 'All'), ('Open', 'Open'), ('Resolved', 'Resolved'), ('Written Off', 'Written Off')] %}
+          <button type="button" role="tab" data-status="{{ value }}" class="h-10 whitespace-nowrap rounded-[10px] border border-transparent bg-surface px-4 text-xs font-semibold transition-colors hover:bg-line sm:min-w-[96px]">{{ label }} <span data-count class="ml-1 text-[11px] font-medium text-ink/60"></span></button>
+          {% endfor %}
+        </div>
+        <div class="mt-5 flex flex-wrap items-center gap-3">
+          <label class="relative flex items-center flex-[1_1_260px] min-w-0 max-w-[385px]">
+            <i data-lucide="search" class="pointer-events-none absolute left-3.5 !w-4 !h-4 text-navy"></i>
+            <input id="tableSearch" name="incident_search" type="search" aria-label="Search incidents" autocomplete="off" placeholder="Search item, incident ID, or notes..." class="h-[42px] w-full rounded-[10px] border border-frame bg-surface pl-10 pr-3 text-xs outline-none placeholder:text-muted focus:shadow-[0_0_0_2px_#926A08]" />
+          </label>
+          <div class="flex flex-wrap items-center gap-3 sm:ml-auto">
+            <select id="filterType" name="issue_type_filter" aria-label="Filter by issue type" class="pt-select w-full sm:w-[176px]">
+              <option value="all">All issues</option>
+              {% for t in page_data.issue_types %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+            </select>
+            <select id="filterSource" name="source_filter" aria-label="Filter by where the issue was found" class="pt-select w-full sm:w-[160px]">
+              <option value="all">All sources</option>
+              <option value="Delivery inspection">Delivery Inspection</option>
+              <option value="Existing inventory">Existing Inventory</option>
+            </select>
+            <select id="filterMonth" name="month_filter" aria-label="Filter by month" class="pt-select w-full sm:w-[160px]"></select>
+            <div class="pt-export">
+              <button id="exportBtn" type="button" class="inline-flex h-[42px] items-center justify-center gap-2 whitespace-nowrap rounded-[10px] border border-frame bg-surface px-4 text-xs font-semibold hover:bg-line sm:min-w-[108px]">Export <i data-lucide="download" class="!w-4 !h-4 text-navy"></i></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-8 overflow-x-auto flex-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-warning" tabindex="0" role="region" aria-label="Defect incidents">
+          <div class="incident-grid min-w-[66rem]">
+            <div class="row-grid pb-3.5 border-b border-line text-xs font-medium text-ink">
+              <div>Incident / Date</div>
+              <div>Item</div>
+              <div>Qty</div>
+              <div>Issue</div>
+              <div>Status</div>
+              <div>Stock effect</div>
+              <div>Logged by</div>
+              <div class="text-right">Actions</div>
+            </div>
+            <div id="defectRows"></div>
+            <div id="emptyState" class="hidden py-16 text-center">
+              <div class="text-sm font-semibold">No incidents found</div>
+              <div class="mt-1 text-xs text-muted">Try a different search, status, issue type, source or month.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
+          <div class="text-xs">
+            Recent incidents · Includes receiving exclusions
+            <span id="tableFooter" class="sr-only" aria-live="polite">Recent incidents</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="incident-pagination flex items-center gap-2">
+              <button id="prevPage" type="button" aria-label="Previous page" class="size-8 rounded-lg bg-surface flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed"><i data-lucide="chevron-left" class="!w-4 !h-4"></i></button>
+              <span id="pageLabel" class="text-xs font-medium whitespace-nowrap">Page 1 of 1</span>
+              <button id="nextPage" type="button" aria-label="Next page" class="size-8 rounded-lg bg-surface flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed"><i data-lucide="chevron-right" class="!w-4 !h-4"></i></button>
+            </div>
+            <span class="inline-flex items-center h-6 px-[11px] rounded-full bg-success-soft text-success text-[10px] font-semibold whitespace-nowrap">Existing inventory adjustments</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Info banner -->
+      <section class="mt-5 rounded-[14px] border border-frame bg-brand/55 px-5 py-3.5 flex items-center gap-4">
+        <i data-lucide="clipboard-check" class="shrink-0 text-navy !w-5 !h-5"></i>
+        <div>
+          <div class="text-sm font-semibold">How incidents affect stock</div>
+          <div class="mt-1.5 text-xs text-ink/80">Logging an incident from existing inventory removes the affected units. Delivery issues are recorded during inspection.</div>
+        </div>
+      </section>
+    </main>
+
+  <!-- ============ MODAL: LOG DEFECT / STOCK ADJUSTMENT (input form) ============ -->
+  <div id="logModal" class="modal-overlay fixed inset-0 z-50 hidden items-center justify-center bg-frame/25 p-4" role="dialog" aria-modal="true" aria-labelledby="logTitle">
+    <div class="relative max-h-[calc(100dvh-2rem)] w-full max-w-[640px] overflow-y-auto overscroll-contain rounded-[18px] border border-frame bg-white px-5 pb-5 pt-6 shadow-card sm:px-8 sm:pt-[30px]">
+      <button type="button" data-close class="absolute right-5 top-5 flex h-11 w-[38px] items-center justify-center rounded-xl bg-surface text-2xl font-bold leading-none hover:bg-line" aria-label="Close">×</button>
+      <div class="pr-12 text-[10px] font-semibold text-muted">STOCK ADJUSTMENT</div>
+      <h3 id="logTitle" class="mt-6 text-xl font-bold sm:mt-9 sm:text-2xl">Log defective / missing stock</h3>
+
+      <form id="logForm" class="mt-7 sm:mt-10 [&_.field]:border-frame [&_.field]:font-semibold" novalidate>
+        <label for="productSearch" id="productLabel" class="block text-xs font-semibold">Product</label>
+        <div id="productPicker" class="pt-combo mt-3">
+          <input id="product_id" name="product_id" type="hidden" />
+          <input id="productSearch" name="product_search" type="text" aria-describedby="availableUnits" placeholder="Search by product name or SKU" class="field pt-combo-input focus:shadow-[0_0_0_2px_#926A08]" />
+          <button id="productDropdown" type="button" tabindex="-1" class="pt-combo-toggle" aria-label="Show products"><i data-lucide="chevron-down" aria-hidden="true"></i></button>
+        </div>
+        <div id="availableUnits" aria-live="polite" class="mt-2 text-[11px] font-medium text-warning"></div>
+
+        <div class="mt-6 grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2 sm:gap-y-7">
+          <div>
+            <label for="issue_type" class="block text-xs font-medium">Issue type</label>
+            <select id="issue_type" name="issue_type" class="field mt-3 focus:shadow-[0_0_0_2px_#926A08]">
+              {% for t in page_data.issue_types %}<option{% if t == 'Missing' %} selected{% endif %}>{{ t }}</option>{% endfor %}
+            </select>
+          </div>
+          <div>
+            <label for="quantity" class="block text-xs font-medium">Affected units</label>
+            <input id="quantity" name="quantity" type="number" min="1" step="1" value="1" inputmode="numeric" class="field mt-3 focus:shadow-[0_0_0_2px_#926A08]" />
+          </div>
+          <div>
+            <label for="logged_at" class="block text-xs font-medium">Incident date</label>
+            <input id="logged_at" name="logged_at" type="date" class="field mt-3 min-w-0 focus:shadow-[0_0_0_2px_#926A08]" />
+          </div>
+          <div>
+            <label for="logged_by" class="block text-xs font-medium">Logged by</label>
+            <input id="logged_by" name="logged_by" type="text" readonly class="field mt-3 cursor-not-allowed focus:shadow-[0_0_0_2px_#926A08]" />
+          </div>
+        </div>
+
+        <div id="otherBox" class="mt-5 hidden sm:mt-7">
+          <label for="issue_other" class="block text-xs font-medium">Specify issue <span class="text-danger">*</span></label>
+          <input id="issue_other" name="issue_other" type="text" maxlength="{{ page_data.other_max }}" placeholder="e.g. Water damage from a roof leak" class="field mt-3 focus:shadow-[0_0_0_2px_#926A08]" />
+          <p class="mt-1.5 text-[11px] text-muted">Required for “Other”. Short and specific, up to {{ page_data.other_max }} characters.</p>
+        </div>
+
+        <div class="mt-5 sm:mt-7">
+          <label for="issue_notes" class="block text-xs font-medium">Notes</label>
+          <input id="issue_notes" name="issue_notes" type="text" maxlength="200" placeholder="Describe the damaged, expired, or missing items..." class="field mt-3 !rounded-[14px] !bg-danger-soft text-danger placeholder:text-danger/70 focus:shadow-[0_0_0_2px_#926A08]" />
+        </div>
+
+        <div class="mt-7 rounded-xl border border-frame bg-brand-soft px-4 py-3.5 sm:mt-9">
+          <div id="effectTitle" class="text-xs font-semibold">Inventory will decrease by 1 unit</div>
+          <div id="effectText" class="mt-1.5 text-[11px] text-muted">This removes 1 unit from available stock.</div>
+        </div>
+        <p id="logError" class="mt-3 text-xs font-medium text-danger hidden"></p>
+
+        <div class="mt-7 flex gap-3 border-t border-frame pt-5 sm:gap-3.5 [@media(min-width:640px)_and_(min-height:875px)]:mt-[108px]">
+          <button type="button" data-close class="h-11 rounded-xl bg-surface px-5 text-xs font-semibold hover:bg-line sm:w-28">Cancel</button>
+          <button id="logSubmit" type="submit" class="min-h-11 flex-1 rounded-xl border border-frame bg-brand px-3 text-center text-xs font-semibold hover:bg-brand-dark disabled:opacity-50">Save &amp; deduct stock</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============ MODAL: ADJUSTMENT SAVED (only opened after the form is submitted) ============ -->
+  <div id="savedModal" class="modal-overlay fixed inset-0 z-50 hidden items-center justify-center bg-frame/25 p-4" role="dialog" aria-modal="true" aria-labelledby="savedTitle" aria-describedby="savedSub">
+    <div class="relative max-h-[calc(100dvh-2rem)] w-full max-w-[600px] overflow-y-auto overscroll-contain rounded-[18px] border border-frame bg-white px-5 pb-8 pt-7 shadow-card sm:px-8 sm:pb-[50px] sm:pt-[38px]">
+      <button type="button" data-close class="absolute right-5 top-5 flex h-11 w-[38px] items-center justify-center rounded-xl bg-surface text-2xl font-bold leading-none hover:bg-line sm:right-6" aria-label="Close">×</button>
+      <div class="flex size-[54px] items-center justify-center rounded-full bg-success-soft text-success" aria-hidden="true"><i data-lucide="check" class="!size-6"></i></div>
+      <h3 id="savedTitle" class="mt-8 text-2xl font-bold sm:mt-10 sm:text-[26px]">Adjustment saved</h3>
+      <p id="savedSub" class="sr-only">Missing stock is recorded and your inventory is up to date.</p>
+      <dl class="mt-8 grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-x-3 gap-y-4 rounded-[14px] border border-frame bg-surface px-4 py-5 text-xs sm:mt-[60px] sm:min-h-36 sm:content-start sm:gap-y-5 sm:px-[17px] sm:py-[18px]">
+        <div class="sr-only"><dt>Incident</dt><dd id="savedCode"></dd></div>
+        <div class="contents"><dt class="text-muted">Product</dt><dd id="savedProduct" class="break-words font-semibold"></dd></div>
+        <div class="sr-only"><dt>Issue</dt><dd id="savedIssue"></dd></div>
+        <div class="contents"><dt class="text-muted">Deducted from available stock</dt><dd id="savedDeducted" class="font-semibold"></dd></div>
+        <div class="contents"><dt class="text-muted">Available after adjustment</dt><dd id="savedAfter" class="font-semibold"></dd></div>
+      </dl>
+      <button type="button" data-close class="mt-8 h-11 w-full rounded-xl bg-brand px-4 text-center text-xs font-semibold hover:bg-brand-dark sm:mt-12">Back to defect log</button>
+    </div>
+  </div>
+
+  <!-- ============ MODAL: INCIDENT DETAIL ============ -->
+  <div id="detailModal" class="modal-overlay fixed inset-0 z-50 hidden items-center justify-center bg-frame/25 p-4" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+    <div class="relative max-h-[calc(100dvh-2rem)] w-full max-w-[600px] overflow-y-auto overscroll-contain rounded-[18px] border border-frame bg-white px-5 py-6 shadow-card sm:p-8">
+      <button type="button" data-close class="absolute right-5 top-5 flex h-11 w-[38px] items-center justify-center rounded-xl bg-surface text-2xl font-bold leading-none hover:bg-line" aria-label="Close">×</button>
+      <div id="detailCode" class="text-[10px] font-semibold text-muted tracking-wide"></div>
+      <h3 id="detailTitle" class="mt-3 text-2xl font-bold pr-12"></h3>
+      <div id="detailBadges" class="mt-4 flex flex-wrap gap-2"></div>
+
+      <dl class="mt-7 grid grid-cols-1 gap-x-6 gap-y-5 rounded-[14px] border border-frame bg-surface px-[17px] py-[18px] text-xs sm:grid-cols-2" id="detailFacts"></dl>
+
+      <div class="mt-5">
+        <div class="text-xs font-medium">Notes</div>
+        <div id="detailNotes" class="mt-2 bg-surface rounded-[10px] px-3.5 py-3.5 text-xs leading-relaxed"></div>
+      </div>
+      <div class="mt-5">
+        <div class="text-xs font-medium">Follow-up history</div>
+        <ol id="detailFollowups" class="mt-2 space-y-2 text-xs"></ol>
+        <form id="followupForm" class="mt-3 hidden gap-2" novalidate>
+          <input id="followup_action" name="action" type="text" maxlength="200" placeholder="Add a follow-up (e.g. Called supplier)" class="field !h-10 flex-1 min-w-0" />
+          <button type="submit" class="h-10 px-4 rounded-xl bg-surface hover:bg-line text-xs font-semibold whitespace-nowrap">Add</button>
+        </form>
+      </div>
+      <div id="detailResolution" class="mt-5 hidden">
+        <div class="text-xs font-medium">Resolution</div>
+        <div id="detailResolutionText" class="mt-2 bg-brand-soft rounded-[10px] px-3.5 py-3.5 text-xs leading-relaxed"></div>
+      </div>
+
+      <div id="detailActions" class="mt-8 border-t border-frame pt-5">
+        <div id="detailOpenActions" class="hidden mb-4 space-y-3">
+          <label for="resolution_type" class="block text-xs font-semibold">Resolve incident</label>
+          <select id="resolution_type" name="resolution_type" aria-label="Resolution type" class="field !h-11 !w-full !border-frame !text-xs font-semibold focus:shadow-[0_0_0_2px_#926A08]">
+            <option value="">Choose a resolution method</option>
+            <option value="Replacement">Replacement received</option>
+            <option value="Credit">Supplier credit</option>
+            <option value="Returned to stock">Returned to stock</option>
+          </select>
+          <p id="detailEffect" class="text-[11px] text-muted empty:hidden" aria-live="polite"></p>
+          <input id="resolution_notes" type="text" maxlength="300" aria-label="Resolution notes (optional)" placeholder="Resolution notes (optional)" class="field !h-11 !w-full !border-frame !text-xs" />
+        </div>
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <button type="button" data-close class="h-11 px-5 rounded-xl bg-surface text-xs font-semibold whitespace-nowrap hover:bg-line">Close</button>
+          <div id="detailDecisionButtons" class="hidden flex-col gap-3 sm:flex-row">
+            <button type="button" id="detailWriteOff" class="h-11 px-5 rounded-xl border border-danger bg-white text-danger text-xs font-semibold whitespace-nowrap hover:bg-danger-soft">Write Off</button>
+            <button type="button" id="detailResolve" class="h-11 px-5 rounded-xl border border-frame bg-brand text-xs font-semibold whitespace-nowrap hover:bg-brand-dark">Resolve Incident</button>
+          </div>
+        </div>
+      </div>
+      <p id="detailError" class="mt-2 hidden text-xs font-medium text-danger" role="alert"></p>
+    </div>
+  </div>
+
+  <dialog id="writeOffDialog" class="w-[480px] max-w-[calc(100%-2rem)] rounded-[18px] border border-frame bg-white p-6 text-ink shadow-card backdrop:bg-frame/40" aria-labelledby="writeOffTitle">
+    <form id="writeOffForm">
+      <h3 id="writeOffTitle" class="text-xl font-bold">Confirm write-off</h3>
+      <p class="mt-2 text-xs text-muted">Accept the loss and close this incident.</p>
+      <dl id="writeOffFacts" class="mt-4 space-y-2 rounded-xl bg-surface p-4 text-xs"></dl>
+      <label for="writeOffNotes" class="mt-4 block text-xs font-semibold">Write-off notes (optional)</label>
+      <textarea id="writeOffNotes" maxlength="300" rows="2" class="mt-2 w-full rounded-xl border border-frame p-3 text-xs"></textarea>
+      <p id="writeOffError" class="mt-2 hidden text-xs text-danger" role="alert"></p>
+      <div class="mt-5 flex gap-3">
+        <button id="writeOffCancel" type="button" autofocus class="h-11 flex-1 rounded-xl border border-frame bg-white text-xs font-semibold hover:bg-surface">Cancel</button>
+        <button id="writeOffConfirm" type="submit" class="h-11 flex-1 rounded-xl border border-frame bg-brand text-xs font-semibold hover:bg-brand-dark">Confirm Write-Off</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ============ MODAL: OWNER APPROVAL REQUIRED ============ -->
+  <div id="approvalModal" class="modal-overlay fixed inset-0 z-50 hidden items-center justify-center bg-frame/25 p-4" role="dialog" aria-modal="true" aria-labelledby="approvalTitle">
+    <div class="relative w-full max-w-[560px] max-h-[94vh] overflow-y-auto rounded-[18px] border border-frame bg-white shadow-card p-6 sm:p-8">
+      <button type="button" data-close class="absolute top-5 right-5 w-9 h-11 rounded-xl bg-surface text-xl font-semibold flex items-center justify-center" aria-label="Close">×</button>
+      <h3 id="approvalTitle" class="mt-10 text-2xl font-bold pr-12">Owner approval required</h3>
+      <p class="mt-5 text-xs text-muted">You’re signed in with Staff access.</p>
+      <p class="mt-8 text-xs leading-7 max-w-[420px]">You can log defects, add follow-ups, receive deliveries and record stock out. Ask the owner to resolve or write off this incident.</p>
+      <button type="button" data-close class="mt-14 w-full h-11 px-4 rounded-xl border border-frame bg-brand text-xs font-semibold text-left whitespace-nowrap hover:bg-brand-dark">Back to defect log</button>
+    </div>
+  </div>
+
+
+  <div hidden id="page-data">{{ page_data|tojson }}</div>
+</div>
+{% endblock %}

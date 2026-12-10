@@ -1,0 +1,9 @@
+{% macro avatar(user, large=false) %}
+<span class="pt-avatar{% if large %} pt-avatar-large{% endif %}" aria-hidden="true">
+  {% if user.has_photo %}
+    <img class="pt-avatar-photo" src="{{ url_for('accounts.profile_photo', user_id=user.user_id) }}" alt="">
+  {% else %}
+    {% for word in user.full_name.split()[:2] %}{{ word[0]|upper }}{% endfor %}
+  {% endif %}
+</span>
+{% endmacro %}

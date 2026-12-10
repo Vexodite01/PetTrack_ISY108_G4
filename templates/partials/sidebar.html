@@ -1,0 +1,38 @@
+{# Shared sidebar. Rendered once; stays mounted during HTMX navigation. #}
+{% set nav = [
+  ('overview', 'Home', '/overview'),
+  ('products', 'Products Records', '/products'),
+  ('orders', 'Orders', '/orders'),
+  ('inspection', 'Deliveries', '/inspection'),
+  ('defects', 'Defective / Missing', '/defects'),
+  ('reports', 'Reports', '/reports'),
+] %}
+<div id="sidebarBackdrop" data-action="toggle-sidebar" class="fixed inset-0 z-30 bg-ink/40 hidden lg:hidden"></div>
+<aside id="sidebar" class="pt-sidebar fixed inset-y-0 left-0 z-40 w-[220px] border-r border-frame bg-[#242424] flex flex-col -translate-x-full lg:translate-x-0 transition-transform duration-300 overflow-y-auto">
+  {# Branding: trimmed logo (transparent padding removed) centred with the wordmark using plain flexbox. #}
+  <div class="pt-brand flex flex-col items-center pt-3">
+    <img src="{{ url_for('static', filename='assets/sam_s_pet_corner_logo_trimmed.png') }}" alt="Sam’s Pet Corner"
+         width="300" height="285" class="block h-auto w-[100px]" />
+    <div class="mt-1.5 text-[18px] font-bold leading-none text-white">PetTrack</div>
+  </div>
+
+  <nav class="mt-3 space-y-[13px] lg:mt-[52px]" aria-label="Primary">
+    {% for key, label, href in nav %}
+      {% if key != 'reports' or can('reports.view') %}
+      <a href="{{ href }}" data-nav="{{ key }}" class="pt-nav-link h-11"{% if page == key %} aria-current="page"{% endif %}>
+        <span class="pt-nav-icon">{% include "components/nav_icon_" ~ key ~ ".svg" %}</span><span>{{ label }}</span>
+      </a>
+      {% endif %}
+    {% endfor %}
+  </nav>
+
+  <div class="flex-1 min-h-8"></div>
+
+  <form method="post" action="{{ url_for('auth.logout') }}" class="pt-logout-wrap mb-5 lg:mb-0">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+    <button type="submit" class="pt-logout">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#D9383A" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4 min-w-4 shrink-0"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      <span>Log out</span>
+    </button>
+  </form>
+</aside>

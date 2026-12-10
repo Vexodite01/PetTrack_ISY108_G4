@@ -1,0 +1,101 @@
+{# Official purchase order document (V5.1). Data comes from PostgreSQL; available only after Owner approval.
+   "Print / Save as PDF" uses the browser's print dialog; "Download PDF" returns the server-generated PDF. #}
+{% from "components/macros.html" import date_long %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ po.po_number }} · Purchase order · {{ shop_name }}</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='assets/favicon.png') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v={{ asset_version }}" />
+  <script src="{{ url_for('static', filename='js/print.js') }}?v={{ asset_version }}" defer></script>
+</head>
+<body class="print-report po-doc-page bg-surface text-ink font-sans antialiased" data-autoprint="{{ '1' if autoprint else '0' }}">
+  <div class="po-doc-toolbar no-print">
+    <div class="po-doc-toolbar-text">
+      <b>{{ po.po_number }}</b> · official purchase order.
+      PetTrack does not send it for you: print or download it, send it to the supplier, then confirm <i>Mark as sent</i> in Orders.
+    </div>
+    <div class="po-doc-toolbar-actions">
+      <button id="closeBtn" type="button" class="po-doc-btn">Close</button>
+      {% if pdf_available %}<a href="{{ url_for('orders.po_document_pdf', po_number=po.po_number) }}" class="po-doc-btn" download>Download PDF</a>{% endif %}
+      <button id="printBtn" type="button" class="po-doc-btn po-doc-btn-primary">Print / Save as PDF</button>
+    </div>
+  </div>
+
+  <article class="po-doc" aria-label="Purchase order {{ po.po_number }}">
+    <header class="po-doc-head">
+      <div class="po-doc-brand">
+        <img src="{{ url_for('static', filename='assets/sam_s_pet_corner_logo_trimmed.png') }}" alt="Sam’s Pet Corner" width="300" height="285" />
+        <div>
+          <div class="po-doc-shop">{{ shop_name }}</div>
+          <div class="po-doc-muted">Pet feeds and accessories · Purchasing</div>
+        </div>
+      </div>
+      <div class="po-doc-title">
+        <div class="po-doc-label">Purchase order</div>
+        <div class="po-doc-number">{{ po.po_number }}</div>
+        <div class="po-doc-muted">Status: {{ po.status }}</div>
+      </div>
+    </header>
+
+    <section class="po-doc-info">
+      <div>
+        <div class="po-doc-label">Supplier</div>
+        <div class="po-doc-strong">{{ po.supplier_name }}</div>
+        {% if po.contact_person %}<div>{{ po.contact_person }}</div>{% endif %}
+        {% if po.phone %}<div>{{ po.phone }}</div>{% endif %}
+        {% if po.supplier_email %}<div>{{ po.supplier_email }}</div>{% endif %}
+        {% if po.supplier_address %}<div>{{ po.supplier_address }}</div>{% endif %}
+      </div>
+      <dl class="po-doc-facts">
+        <dt>Order date</dt><dd>{{ date_long(po.order_date) }}</dd>
+        <dt>Expected delivery</dt><dd>{{ date_long(po.expected_delivery_date) }}</dd>
+        <dt>Prepared by</dt><dd>{{ po.created_by_name }}</dd>
+        <dt>Approved by</dt><dd>{{ po.approved_by_name or '—' }}</dd>
+        <dt>Approval date</dt><dd>{{ po.approved_at|manila }}</dd>
+        {% if po.sent_at %}<dt>Sent to supplier</dt><dd>{{ po.sent_at|manila }} · {{ po.sent_by_name or '—' }}</dd>{% endif %}
+      </dl>
+    </section>
+
+    <table class="po-doc-table">
+      <thead>
+        <tr><th class="po-doc-num">#</th><th>Product</th><th>SKU</th><th class="text-right">Qty</th><th class="text-right">Purchase cost</th><th class="text-right">Subtotal</th></tr>
+      </thead>
+      <tbody>
+        {% for item in po["items"] %}
+        <tr><td class="po-doc-num">{{ loop.index }}</td><td>{{ item.product_name }}</td><td class="whitespace-nowrap">{{ item.sku }}</td>
+            <td class="text-right">{{ item.quantity_ordered|num }}</td><td class="text-right whitespace-nowrap">{{ item.unit_cost|peso }}</td>
+            <td class="text-right whitespace-nowrap">{{ item.line_total|peso }}</td></tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr><td></td><td colspan="2" class="po-doc-muted">{{ po["items"]|length }} line item(s) · {{ po["items"]|sum(attribute='quantity_ordered')|num }} unit(s)</td>
+            <td></td><td class="text-right">Total</td><td class="text-right whitespace-nowrap">{{ po.total_amount|peso }}</td></tr>
+      </tfoot>
+    </table>
+
+    {% if po.notes %}
+    <section class="po-doc-notes">
+      <div class="po-doc-label">Notes</div>
+      <p>{{ po.notes }}</p>
+    </section>
+    {% endif %}
+
+    <section class="po-doc-auth">
+      <div class="po-doc-label">Authorization</div>
+      <p>Approved by {{ po.approved_by_name or '—' }} on {{ po.approved_at|manila }} in PetTrack (Owner approval).</p>
+      <div class="po-doc-signs">
+        <div><div class="po-doc-sign-line">{{ po.created_by_name }}</div><div class="po-doc-muted">Prepared by · signature over printed name</div></div>
+        <div><div class="po-doc-sign-line">{{ po.approved_by_name or '' }}</div><div class="po-doc-muted">Approved by (Owner) · signature over printed name</div></div>
+      </div>
+    </section>
+
+    <footer class="po-doc-foot">
+      Generated {{ generated.strftime('%b %d, %Y %I:%M %p') }} (Asia/Manila) by {{ current_user.full_name }} · {{ current_user.role }}.
+      This document is sent to the supplier outside PetTrack.
+    </footer>
+  </article>
+</body>
+</html>

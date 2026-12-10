@@ -1,0 +1,4 @@
+# Test tools (only needed to run the automated tests)
+-r requirements.txt
+pytest==9.1.1
+# Optional browser tests: python -m pip install playwright==1.63.0 ; python -m playwright install chromium

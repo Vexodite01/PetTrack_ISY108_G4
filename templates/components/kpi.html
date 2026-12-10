@@ -1,0 +1,40 @@
+{# Shared KPI card (V5.1). Same structure, sizes and positions on all six main pages; the Dashboard card is the
+   reference design (black outline, amber icon, centred figure, decorative mini bars). Each page keeps its own icon:
+
+   {% call kpi('Active Products', s.total_products|num, '1,248 units in stock', value_id='statTotalProducts') %}
+     <svg class="pt-kpi-glyph" ...>...</svg>
+   {% endcall %}
+
+   prefix  - text shown before the value (e.g. "₱ "), hidden from screen readers like before
+   tag     - 'article' (default) or 'button' for a clickable card (then headings become spans)
+   more    - show the Dashboard's ellipsis icon (Dashboard only)
+   The mini bars are decorative (aria-hidden) and do not represent data. #}
+
+{% macro bars() -%}
+<svg class="pt-kpi-bars" viewBox="0 0 98 54" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+  <path d="M0 15a3 3 0 0 1 3-3h3q4 4 8 0h3a3 3 0 0 1 3 3v36a3 3 0 0 1-3 3H3a3 3 0 0 1-3-3Z" />
+  <path d="M26 32a3 3 0 0 1 3-3h3q4 4 8 0h3a3 3 0 0 1 3 3v19a3 3 0 0 1-3 3H29a3 3 0 0 1-3-3Z" />
+  <path d="M52 3a3 3 0 0 1 3-3h3q4 4 8 0h3a3 3 0 0 1 3 3v48a3 3 0 0 1-3 3H55a3 3 0 0 1-3-3Z" />
+  <path d="M78 21a3 3 0 0 1 3-3h3q4 4 8 0h3a3 3 0 0 1 3 3v30a3 3 0 0 1-3 3H81a3 3 0 0 1-3-3Z" />
+</svg>
+{%- endmacro %}
+
+{% macro kpi(label, value, sub, value_id=None, sub_id=None, label_id=None, prefix=None, tag='article', id=None,
+             more=False, data_kpi=None) -%}
+{%- set inner = 'span' if tag == 'button' else 'div' -%}
+{%- set heading = 'span' if tag == 'button' else 'h2' -%}
+<{{ tag }} class="pt-kpi"{% if id %} id="{{ id }}"{% endif %}{% if tag == 'button' %} type="button"{% endif %}{% if data_kpi %} data-kpi="{{ data_kpi }}"{% endif %}>
+  <{{ inner }} class="pt-kpi-head">
+    <span class="pt-kpi-icon" aria-hidden="true">{{ caller() }}</span>
+    <{{ heading }} class="pt-kpi-label"{% if label_id %} id="{{ label_id }}"{% endif %}>{{ label }}</{{ heading }}>
+    {%- if more %}<i data-lucide="ellipsis-vertical" class="pt-kpi-more" aria-hidden="true"></i>{% endif %}
+  </{{ inner }}>
+  <{{ inner }} class="pt-kpi-body">
+    <{{ inner }} class="pt-kpi-figure">
+      <span class="pt-kpi-value">{% if prefix %}<span aria-hidden="true">{{ prefix }}</span>{% endif %}<span{% if value_id %} id="{{ value_id }}"{% endif %}>{{ value }}</span></span>
+      <span class="pt-kpi-sub"{% if sub_id %} id="{{ sub_id }}"{% endif %}>{{ sub }}</span>
+    </{{ inner }}>
+    {{ bars() }}
+  </{{ inner }}>
+</{{ tag }}>
+{%- endmacro %}

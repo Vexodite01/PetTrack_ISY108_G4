@@ -1,0 +1,292 @@
+{% extends layout %}
+{% from "components/kpi.html" import kpi %}
+{% block page %}
+{% set s = page_data.summary %}
+<div class="pg-products flex-1" data-page="products" data-title="Products Records · PetTrack">
+    <main class="pt-page">
+
+      <div class="pt-page-head">
+        <h1 class="pt-page-title">Products Records</h1>
+        <div class="pt-page-actions">
+          <button id="btn-stockout" type="button" class="btn btn-dark h-10 px-6 sm:min-w-[148px]">Record stock out</button>
+          {% if can('products.manage') %}<button id="btn-add" type="button" class="btn btn-primary h-10 px-6 sm:min-w-[146px]">+ Add Product</button>{% endif %}
+        </div>
+      </div>
+
+      <!-- KPI cards (shared macro, same definitions as the Dashboard) -->
+      <section class="pt-kpi-row pt-kpi-row-3" aria-label="Inventory summary">
+        {% call kpi('Active products', s.total_products|num, (s.units_in_stock|num) ~ ' units in stock · ' ~ s.category_groups ~ ' categories',
+                    value_id='kpi-active', sub_id='kpi-categories') %}
+          <i data-lucide="shopping-cart" class="pt-kpi-glyph"></i>
+        {% endcall %}
+        {% call kpi('Inventory value', "{:,.2f}".format(s.inventory_value), 'PHP · at purchase cost', value_id='kpi-value', prefix='₱ ') %}
+          <i data-lucide="layers" class="pt-kpi-glyph"></i>
+        {% endcall %}
+        {% call kpi('Needs attention', s.needs_attention|num, 'Below stock threshold', value_id='kpi-attention',
+                    tag='button', id='kpi-attention-card') %}
+          <i data-lucide="circle-alert" class="pt-kpi-glyph"></i>
+        {% endcall %}
+      </section>
+
+      <!-- Products table -->
+      <section id="products-card" class="mt-[22px] rounded-[18px] border border-frame bg-white p-4 shadow-card sm:p-6" aria-labelledby="all-products-title">
+        <div class="flex items-baseline">
+          <h2 id="all-products-title" class="pt-card-title">All products</h2>
+        </div>
+
+        <div class="mt-[18px] flex flex-wrap gap-3">
+          <label class="relative flex h-[42px] w-full items-center sm:mr-auto sm:w-auto sm:min-w-[200px] sm:max-w-[375px] sm:flex-1">
+            <span class="sr-only">Search product name or SKU</span>
+            <i data-lucide="search" class="shell-icon pointer-events-none absolute left-4 h-4 w-4 text-navy"></i>
+            <input id="product-search" name="product_search" type="search" autocomplete="off" placeholder="Search product name or SKU..." class="h-[42px] w-full rounded-xl border border-frame bg-surface pl-[42px] pr-4 text-xs text-ink outline-none placeholder:text-muted focus:shadow-[0_0_0_2px_#926A08]">
+          </label>
+          <button id="status-filter" type="button" aria-haspopup="dialog" class="btn btn-soft h-[42px] w-full justify-between gap-2 border border-frame px-4 sm:w-[158px]">
+            <span id="status-filter-label" class="truncate">Stock status</span>
+            <i data-lucide="chevron-down" class="h-4 w-4 shrink-0 text-navy"></i>
+          </button>
+          <select id="product-sort" aria-label="Sort products" class="h-[42px] rounded-xl border border-frame bg-surface px-3 text-xs font-semibold">
+            {% for key, (label, _) in product_sorts.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+          </select>
+          <div class="pt-export w-full sm:w-[174px]">
+            <button id="btn-export" type="button" class="btn btn-soft h-[42px] w-full justify-between border border-frame px-4">
+              <span>Export</span><i data-lucide="download" class="h-4 w-4 text-navy"></i>
+            </button>
+          </div>
+        </div>
+
+        <div id="category-pills" class="mt-4 flex flex-wrap gap-2" role="group" aria-label="Filter by category">
+          <button type="button" data-category="All categories" class="btn btn-primary h-10 px-4 xl:px-7">All categories</button>
+          {% for g in page_data.groups %}<button type="button" data-category="{{ g }}" class="btn btn-soft h-10 px-4 xl:px-5">{{ g }}</button>
+          {% endfor %}
+        </div>
+
+        <div class="mt-5 overflow-x-auto">
+          <div role="table" aria-label="Products" class="min-w-[880px]">
+            <div role="row" class="grid h-9 grid-cols-[2.6fr_1fr_1.35fr_1.1fr_1.35fr_1.7fr_.7fr] items-center rounded-lg border border-frame bg-surface px-3 text-[11px] font-bold text-ink">
+              <span role="columnheader">Product name</span>
+              <span role="columnheader">SKU</span>
+              <span role="columnheader">Category</span>
+              <span role="columnheader">Stock / Min.</span>
+              <span role="columnheader">Selling price</span>
+              <span role="columnheader">Status</span>
+              <span role="columnheader">Action</span>
+            </div>
+            <div id="product-rows" role="rowgroup" class="mt-1"></div>
+          </div>
+        </div>
+
+        <div class="mt-8 flex flex-wrap items-center justify-between gap-3 lg:mt-[clamp(2rem,6.7vh,4.25rem)]">
+          <p id="showing" class="text-[11px] font-medium text-ink" aria-live="polite"></p>
+          <div class="flex gap-3">
+            <button id="btn-prev" type="button" class="btn btn-soft h-10 px-6 sm:min-w-[100px]">Previous</button>
+            <button id="btn-next" type="button" class="btn btn-primary h-10 px-6 sm:min-w-[108px]">Next</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+  <!-- ====================== MODAL: Record stock out / sale ====================== -->
+  <div id="modal-stockout" data-layer class="fixed inset-0 z-50 hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="stockout-title">
+    <div class="anim-fade absolute inset-0 bg-ink/45" data-close></div>
+    <form id="stockout-form" novalidate class="product-form anim-pop relative max-h-full w-full max-w-[620px] overflow-y-auto rounded-[18px] border border-frame bg-white px-5 pb-5 pt-8 shadow-card sm:px-8">
+      <button type="button" data-close aria-label="Close" class="close-btn">×</button>
+      <p class="eyebrow">Daily movement</p>
+      <h2 id="stockout-title" class="modal-title mt-5 pr-10">Record stock out / sale</h2>
+      <p class="mt-3 text-xs text-muted">Keep daily sales and inventory deductions in sync.</p>
+      <p id="so-error" class="mt-3 hidden text-xs font-medium text-danger" role="alert"></p>
+
+      <div class="mt-9 sm:mt-10">
+        <label class="label" id="so-product-label" for="so-product-search">Product</label>
+        <div id="so-product-picker" class="pt-combo">
+          <input id="so-product" name="product_id" type="hidden">
+          <input id="so-product-search" type="text" placeholder="Type a product name or SKU" class="field pt-combo-input">
+          <button type="button" class="pt-combo-toggle" tabindex="-1" aria-label="Show products"><i data-lucide="chevron-down"></i></button>
+        </div>
+        <p id="so-available" class="mt-1.5 text-[11px] font-medium text-warning" aria-live="polite"></p>
+      </div>
+      <div class="mt-6 grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2">
+        <div>
+          <label class="label" for="so-quantity">Quantity sold (units)</label>
+          <input id="so-quantity" name="quantity" type="number" min="1" step="1" inputmode="numeric" value="1" class="field">
+        </div>
+        <div>
+          <label class="label" for="so-unit-price">Selling price per unit (₱)</label>
+          <input id="so-unit-price" name="unit_price" type="number" min="0" step="0.01" inputmode="decimal" class="field font-bold">
+          <p class="mt-1.5 text-[11px] text-muted">Amount charged to the customer for one unit.</p>
+        </div>
+      </div>
+      <div class="mt-6">
+        <p class="label">Sale reference</p>
+        <div class="field flex items-center !bg-surface text-muted" aria-describedby="so-ref-help">Automatically generated</div>
+        <p id="so-ref-help" class="mt-1.5 text-[11px] text-muted">PetTrack assigns the next SALE number when you save, so references are never repeated.</p>
+      </div>
+
+      <div id="so-note" class="mt-9 rounded-xl border border-frame bg-brand-soft px-[17px] py-3.5" aria-live="polite">
+        <p id="so-note-title" class="text-xs font-semibold">Sale total: ₱0.00</p>
+        <p id="so-note-text" class="mt-1.5 text-xs text-muted"></p>
+      </div>
+
+      <div class="mt-10 flex gap-3.5 border-t border-frame pt-5 sm:-mx-1 sm:mt-12">
+        <button type="button" data-close class="btn btn-soft h-11 w-[22%] min-w-16 sm:w-28">Cancel</button>
+        <button id="so-submit" type="submit" class="btn btn-primary h-11 flex-1">Record sale</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ============================ MODAL: Add a product ============================ -->
+  <div id="modal-add" data-layer class="fixed inset-0 z-50 hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="add-title">
+    <div class="anim-fade absolute inset-0 bg-ink/45" data-close></div>
+    <form id="add-form" novalidate class="product-form anim-pop relative max-h-full w-full max-w-[620px] overflow-y-auto rounded-[18px] border border-frame bg-white px-5 pb-5 pt-8 shadow-card sm:px-8">
+      <button type="button" data-close aria-label="Close" class="close-btn">×</button>
+      <p class="eyebrow">Product records</p>
+      <h2 id="add-title" class="modal-title mt-9 pr-10">Add a product</h2>
+
+      <div class="mt-9 sm:mt-10">
+        <label class="label !font-bold" for="ap-name">Product name</label>
+        <input id="ap-name" name="product_name" type="text" maxlength="150" autocomplete="off" placeholder="Aquarium Water Conditioner 120ml" class="field font-semibold">
+        <p class="mt-1.5 hidden text-[11px] text-danger" data-error-for="product_name" role="alert"></p>
+      </div>
+      <div class="mt-6 grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2">
+        <div>
+          <label class="label" for="ap-category">Category</label>
+          <div class="relative">
+            <select id="ap-category" name="category" class="field appearance-none pr-10 font-semibold"></select>
+            <i data-lucide="chevron-down" class="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2"></i>
+          </div>
+          <p class="mt-1.5 hidden text-[11px] text-danger" data-error-for="category" role="alert"></p>
+        </div>
+        <div>
+          <label class="label" for="ap-sku">SKU <span class="font-normal text-muted">(automatic)</span></label>
+          <input id="ap-sku" name="sku" type="text" maxlength="20" autocomplete="off" placeholder="Generated when you save" class="field font-semibold uppercase placeholder:normal-case">
+          <p id="ap-sku-help" class="mt-1.5 text-[11px] text-muted">Leave empty to use the next number. Type a SKU only if this product already has one.</p>
+          <p class="mt-1.5 hidden text-[11px] text-danger" data-error-for="sku" role="alert"></p>
+        </div>
+        <div>
+          <label class="label" for="ap-cost">Purchase cost (₱)</label>
+          <input id="ap-cost" name="unit_cost" type="number" min="0" step="0.01" inputmode="decimal" placeholder="100.00" class="field font-extrabold">
+          <p class="mt-1.5 text-[11px] text-muted">What the shop pays the supplier for one unit.</p>
+          <p class="mt-1.5 hidden text-[11px] text-danger" data-error-for="unit_cost" role="alert"></p>
+        </div>
+        <div>
+          <label class="label" for="ap-price">Selling price (₱)</label>
+          <input id="ap-price" name="unit_price" type="number" min="0" step="0.01" inputmode="decimal" placeholder="150.00" class="field font-extrabold">
+          <p class="mt-1.5 text-[11px] text-muted">What a customer pays for one unit.</p>
+          <p class="mt-1.5 hidden text-[11px] text-danger" data-error-for="unit_price" role="alert"></p>
+        </div>
+        <div>
+          <label class="label" for="ap-min">Reorder threshold (units)</label>
+          <input id="ap-min" name="minimum_stock" type="number" min="0" step="1" inputmode="numeric" value="10" class="field font-extrabold">
+          <p class="mt-1.5 hidden text-[11px] text-danger" data-error-for="minimum_stock" role="alert"></p>
+        </div>
+        <div>
+          <label class="label" for="ap-qty">Initial stock (units)</label>
+          <input id="ap-qty" name="quantity_in_stock" type="number" min="0" step="1" inputmode="numeric" value="0" class="field font-extrabold">
+          <p class="mt-1.5 hidden text-[11px] text-danger" data-error-for="quantity_in_stock" role="alert"></p>
+        </div>
+      </div>
+
+      <div class="mt-9 flex min-h-[66px] flex-col justify-center rounded-xl border border-frame bg-success-soft px-[17px] py-3.5">
+        <p class="text-xs font-bold">Start with an accurate count</p>
+        <p id="ap-note" class="mt-1 text-[11px] text-muted">Quantity on hand when you add the product.</p>
+      </div>
+      <p id="ap-error" class="mt-3 hidden text-xs font-medium text-danger" role="alert"></p>
+
+      <div class="mt-10 flex gap-3.5 border-t border-frame pt-5 sm:-mx-1 sm:mt-[60px]">
+        <button type="button" data-close class="btn btn-soft h-11 w-[22%] min-w-16 sm:w-28">Cancel</button>
+        <button id="ap-submit" type="submit" class="btn btn-primary h-11 flex-1">Save product</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ========================== DRAWER: Product details ========================== -->
+  <div id="drawer-product" data-layer class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+    <div class="anim-fade absolute inset-0 bg-ink/45" data-close></div>
+    <aside class="anim-slide absolute inset-y-0 right-0 flex w-full max-w-[600px] flex-col rounded-l-[18px] border border-frame bg-white shadow-card">
+      <button type="button" data-close aria-label="Close" class="close-btn">×</button>
+      <div id="drawer-body" class="flex-1 overflow-y-auto px-5 pb-6 pt-8 sm:px-8"></div>
+      <div id="drawer-footer" class="mx-4 flex shrink-0 gap-3.5 border-t border-frame py-5 sm:mx-7"></div>
+    </aside>
+  </div>
+
+  <!-- ====================== MODAL: Owner approval required ====================== -->
+  <div id="modal-approval" data-layer class="fixed inset-0 z-[60] hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="approval-title">
+    <div class="anim-fade absolute inset-0 bg-ink/45" data-close></div>
+    <div class="anim-pop relative max-h-full w-full max-w-[560px] overflow-y-auto rounded-[18px] border border-frame bg-white px-8 pb-8 pt-[72px] shadow-card">
+      <button type="button" data-close aria-label="Close" class="close-btn">×</button>
+      <h2 id="approval-title" class="modal-title">Owner approval required</h2>
+      <p class="mt-6 text-xs text-muted">You’re signed in with Staff access.</p>
+      <p class="mt-9 max-w-[420px] text-xs leading-[27px] text-ink">
+        You can view products, record stock out, prepare purchase orders, receive deliveries, and log defects. Ask the owner to make <span id="approval-action">this change</span>.
+      </p>
+      <button type="button" data-close class="btn btn-primary mt-12 h-11 w-full justify-start px-[17px]">Back to product</button>
+    </div>
+  </div>
+
+  <!-- ============================ MODAL: Product added ============================ -->
+  <div id="modal-added" data-layer class="fixed inset-0 z-50 hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="added-title">
+    <div class="anim-fade absolute inset-0 bg-ink/45" data-close></div>
+    <div class="anim-pop relative max-h-full w-full max-w-[600px] overflow-y-auto rounded-[18px] border border-frame bg-white px-5 pb-12 pt-[37px] shadow-card sm:px-[31px]">
+      <button type="button" data-close aria-label="Close" class="close-btn">×</button>
+      <div class="product-confirm-icon" aria-hidden="true">
+        <i data-lucide="check" class="h-6 w-6"></i>
+      </div>
+      <h2 id="added-title" class="modal-title mt-6">Product added</h2>
+      <p id="added-subtitle" class="mt-2.5 text-[13px] leading-4 text-muted"></p>
+      <div class="product-confirm-summary mt-[47px]">
+        <p class="text-xs text-muted">SKU</p>
+        <p id="added-sku" class="text-xs font-semibold"></p>
+        <p id="added-category" hidden></p>
+        <p class="text-xs text-muted">Initial stock</p>
+        <p id="added-opening" class="text-xs font-semibold"></p>
+        <p class="text-xs text-muted">Reorder threshold</p>
+        <p id="added-threshold" class="text-xs font-semibold"></p>
+      </div>
+      <button id="added-view" type="button" data-close class="btn btn-primary mt-12 h-11 w-full px-[17px]">View product records</button>
+    </div>
+  </div>
+
+  <!-- ============================ MODAL: Sale recorded ============================ -->
+  <div id="modal-sale" data-layer class="fixed inset-0 z-50 hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="sale-title">
+    <div class="anim-fade absolute inset-0 bg-ink/45" data-close></div>
+    <div class="anim-pop relative max-h-full w-full max-w-[600px] overflow-y-auto rounded-[18px] border border-frame bg-white px-5 pb-12 pt-[37px] shadow-card sm:px-[31px]">
+      <button type="button" data-close aria-label="Close" class="close-btn">×</button>
+      <div class="product-confirm-icon" aria-hidden="true">
+        <i data-lucide="check" class="h-6 w-6"></i>
+      </div>
+      <h2 id="sale-title" class="modal-title mt-12">Sale recorded</h2>
+      <p id="sale-subtitle" class="sr-only"></p>
+      <div class="product-confirm-summary mt-12">
+        <p class="text-xs text-muted">Product</p>
+        <p id="sale-product" class="text-xs font-semibold"></p>
+        <p class="text-xs text-muted">Sale reference</p>
+        <p id="sale-ref" class="text-xs font-semibold"></p>
+        <p class="text-xs text-muted">Quantity / sale total</p>
+        <p id="sale-qty-total" class="text-xs font-semibold"></p>
+        <p class="text-xs text-muted">Stock movement</p>
+        <p id="sale-movement" class="text-xs font-semibold"></p>
+      </div>
+      <button id="sale-view" type="button" data-close class="btn btn-primary mt-12 h-11 w-full px-[17px]">View updated inventory</button>
+    </div>
+  </div>
+
+  <!-- ============================ MODAL: Filter inventory ============================ -->
+  <div id="modal-filter" data-layer class="fixed inset-0 z-50 hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="filter-title">
+    <div class="anim-fade absolute inset-0 bg-ink/45" data-close></div>
+    <div class="anim-pop relative max-h-full w-full max-w-[480px] overflow-y-auto rounded-[18px] border border-frame bg-white px-5 pb-10 pt-[70px] sm:px-[31px] sm:pb-12 shadow-card">
+      <button type="button" data-close aria-label="Close" class="close-btn">×</button>
+      <h2 id="filter-title" class="modal-title">Filter inventory</h2>
+      <p class="mt-6 text-xs font-medium text-muted">Stock status</p>
+      <div class="mt-6 space-y-[23px]" role="group" aria-label="Stock status">
+        <button type="button" data-filter="" class="btn product-filter-option h-11 w-full justify-start px-[17px]">All products</button>
+        <button type="button" data-filter="lowcritical" class="btn product-filter-option h-11 w-full justify-start px-[17px]">Low stock &amp; critical</button>
+        <button type="button" data-filter="Out of stock" class="btn product-filter-option h-11 w-full justify-start px-[17px]">Out of stock</button>
+        <p class="!mt-11 text-[11px] text-muted">Low stock is below the reorder threshold; critical is at or below the critical level.</p>
+        <button type="button" data-filter="Healthy" class="btn !mt-3 min-h-8 px-3">In stock</button>
+      </div>
+    </div>
+  </div>
+
+
+  <div hidden id="page-data">{{ page_data|tojson }}</div>
+</div>
+{% endblock %}
