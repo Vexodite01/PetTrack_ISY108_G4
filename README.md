@@ -4,6 +4,35 @@ Inventory and supply-order management for Sam's Pet Corner, built with **Flask +
 Psycopg 3 + PostgreSQL** and the original PetTrack V3.1 interface (Tailwind CSS, DM Sans, Lucide/Figma icons).
 It runs on one Windows computer; other devices on the shop network can use it in a browser if you allow it.
 
+## Group Members
+
+- Theodore Megrenio
+- Lance Sacay
+- Trisha Nicole Jacuba
+- Juhyrah Surigao
+
+## Video Demo
+
+[Watch the demo](https://drive.google.com/drive/folders/1xDHDvABa3abx2DeOsVG8Ztnzd_dOdWHb?usp=drive_link)
+
+## Project Components
+
+| Component | Technology |
+|---|---|
+| User Interface | HTML (Jinja2), HTMX, Tailwind CSS, JavaScript |
+| Server | Python, Flask |
+| Database | PostgreSQL (accessed with Psycopg 3) |
+
+## Features
+
+- Sign-in with Owner and Staff roles, and account access requests
+- Product records, stock alerts and sales (stock out)
+- Supplier records and purchase orders with Owner approval
+- Delivery receiving with accepted, damaged and missing quantities
+- Defective and missing item tracking
+- Reports with export, and an audit log of report exports
+- Search and notifications
+
 > **Already running V5.1?** Follow [the Windows upgrade instructions](UPGRADE_V5.1.1.md).
 > [Change checklist](docs/CHANGES_V5.1.1.md) · [Verification](docs/VERIFICATION_V5.1.1.md) · [Deployment preparation](docs/DEPLOYMENT.md).
 > The [V5.1 upgrade guide](UPGRADE_V5.1.md) documents the previous release.
